@@ -11,7 +11,7 @@ def test_monitor_details_and_preferences(live_server, tmp_path):
     images = Path(os.environ.get("SCREENSHOT_DIR", tmp_path))
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        page = browser.new_page(viewport={"width": 920, "height": 620})
+        page = browser.new_page(viewport={"width": 920, "height": 620}, has_touch=True)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(live_server.url)
@@ -19,6 +19,19 @@ def test_monitor_details_and_preferences(live_server, tmp_path):
         page.get_by_role("button", name="Queue translations").click()
         expect(page.locator(".task-item")).to_have_count(3)
         expect(page.locator(".job-badge.done")).to_have_text("0/3")
+        # A tablet can use both a mouse and touch on the same page.
+        badge = page.locator("#metric-status")
+        badge.hover()
+        expect(badge).to_have_attribute("title", "Tasks: 0 active, 3 queued.")
+        badge.locator("svg").click()
+        expect(page.locator(".progress-content")).to_be_hidden()
+        badge.tap()
+        tooltip = page.get_by_role("tooltip")
+        expect(tooltip).to_have_text("Tasks: 0 active, 3 queued.")
+        expect(page.locator(".progress-content")).to_be_hidden()
+        badge.click()
+        expect(tooltip).to_be_hidden()
+        expect(page.locator(".progress-content")).to_be_visible()
         page.get_by_role("button", name="Export Spanish").click()
         expect(page.locator(".job-badge.done")).to_have_text("1/3")
         page.locator(".task-toggle").first.click()
