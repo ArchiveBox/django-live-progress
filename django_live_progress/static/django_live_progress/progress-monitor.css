@@ -1,0 +1,1444 @@
+/* Progress Monitor Container */
+/* Dock the mobile monitor below the page, with room for the home indicator.
+   Expanded details scroll within the viewport instead of covering navigation. */
+@media (max-width: 767px) {
+    /* Let sticky controls clear the mobile monitor without moving it. */
+    #container:has(> #progress-monitor:not(.hidden, .empty)) {
+        --progress-monitor-height: calc(44px + env(safe-area-inset-bottom));
+    }
+    /* Warnings can occupy more than one line in the collapsed dock. */
+    #container:has(> #progress-monitor.collapsed:not(.hidden, .empty)) {
+        --progress-monitor-height: var(--progress-dock-height, calc(44px + env(safe-area-inset-bottom)));
+    }
+    /* The admin container can overflow the body's viewport-height box. Reserve
+       space after the actual content so the final form controls clear the dock. */
+    #container:has(> #progress-monitor:not(.hidden, .empty))::after {
+        content: "";
+        display: block;
+        flex: none;
+        height: var(--progress-monitor-height);
+    }
+    /* Task progress participates in the preview grid, and native Activity
+       renders a full page. Only the admin's global monitor docks to the viewport. */
+    #container > #progress-monitor {
+        position: fixed;
+        inset: auto 0 0;
+        max-height: 70dvh;
+        overflow-y: auto;
+        padding-bottom: env(safe-area-inset-bottom);
+        border-top: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
+    }
+}
+#progress-monitor {
+    --progress-surface: light-dark(#f6f8fa, var(--base, #151f2c));
+    background: var(--progress-surface);
+    color: light-dark(#293b4e, var(--ink, #e3e8ef));
+    font-family: var(--font-family-primary, system-ui, sans-serif);
+    font-size: 12px;
+    border-bottom: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
+    position: relative;
+    z-index: 100;
+}
+/* Keep the empty monitor's position observable so the next visible summary
+   can bring it back without reserving space, including on mobile. */
+#container > #progress-monitor.empty,
+#progress-monitor.empty {
+    border: 0;
+    padding: 0;
+}
+#progress-monitor.empty > :is(.header-bar, .progress-content),
+#progress-monitor.hidden {
+    display: none;
+}
+#progress-monitor .tree-container {
+    max-height: 350px;
+    overflow-y: auto;
+}
+#progress-monitor .progress-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+}
+
+/* Header Bar */
+#progress-monitor .header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    /* Keep the sticky controls readable over bright live previews. */
+    background: var(--progress-surface);
+    border-bottom: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    cursor: pointer;
+}
+#progress-monitor .metric-strip {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+/* Only optional metrics may disappear behind Details. Let the strip wrap
+   when it contains a warning or error, including one inside the node badge. */
+#progress-monitor.collapsed .metric-strip:not(:has(:is(.warning, .error):not([hidden]))) {
+    flex-wrap: nowrap;
+    overflow: clip;
+    & .metric-badge.overflows-strip {
+        visibility: hidden;
+    }
+}
+#progress-monitor.collapsed .metric-badge {
+    flex: none;
+    max-width: none;
+}
+/* Reserve the storage size before clipping optional badges. On small
+   screens expanding the monitor reveals the full queue estimate. */
+#progress-monitor .progress-summary { display: contents; }
+#progress-monitor.collapsed .progress-summary:has(> :not([hidden])) {
+    display: flex;
+    flex: none;
+    max-width: 100%;
+    gap: inherit;
+}
+#progress-monitor.collapsed #metric-status {
+    min-width: 0;
+    flex-shrink: 1;
+}
+#progress-monitor.collapsed #orchestrator-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#progress-monitor .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+#progress-monitor .telemetry {
+    display: contents;
+}
+#progress-monitor .telemetry[hidden], #progress-monitor .metric-badge[hidden], #progress-monitor.is-guest .telemetry { display: none; }
+#progress-monitor .metric-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
+    border-radius: 4px;
+    padding: 2px 5px;
+    line-height: 18px;
+    color: light-dark(#293b4e, var(--ink, #e3e8ef));
+    background: var(--paper, light-dark(#fff, #1d2836));
+    background: color-mix(in srgb, currentColor 6%, var(--paper, light-dark(#fff, #1d2836)));
+    border-color: color-mix(in srgb, currentColor 22%, var(--paper, light-dark(#fff, #1d2836)));
+    white-space: nowrap;
+    cursor: help;
+    position: relative;
+    z-index: 1;
+}
+#progress-monitor .metric-badge svg,
+#progress-monitor .job-settings svg,
+#progress-monitor .job-setup svg,
+#progress-monitor .job-badge svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.85;
+}
+#progress-monitor #metric-storage > span:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+}
+#progress-monitor #metric-nodes:not([hidden]) + #metric-size {
+    border-left: 1px solid light-dark(#bcc8d4, var(--line, #394a5e));
+    padding-left: 5px;
+}
+#progress-monitor #metric-nodes.warning {
+    color: light-dark(#805100, #edd195);
+    background: light-dark(#fff4cc, #403520);
+}
+#progress-monitor .metric-hostname {
+    display: inline-block;
+    /* Allow for ten characters, the ellipsis and fractional glyph widths. */
+    max-width: calc(11ch + 1px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    font-family: Menlo, Consolas, monospace;
+}
+#metric-nodes-tooltip {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 0;
+    border: 1px solid light-dark(#bcc8d4, var(--line, #394a5e));
+    border-radius: 6px;
+    background: var(--paper, light-dark(#fff, #1d2836));
+    box-shadow: 0 4px 16px #23364b20;
+    color: light-dark(#293b4e, var(--ink, #e3e8ef));
+    font-variant-numeric: tabular-nums;
+}
+#metric-nodes-tooltip table { width: 100%; margin: 0; border-collapse: collapse; }
+#metric-nodes-tooltip :is(caption, th, td) {
+    padding: 5px 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 1.35;
+    text-align: right;
+    text-transform: none;
+    white-space: nowrap;
+    border: none;
+    border-bottom: 1px solid light-dark(#e2e8f0, var(--line, #394a5e));
+}
+#metric-nodes-tooltip caption { text-align: left; font-weight: 600; color: light-dark(#225f9b, var(--blue, #8bc3ff)); padding-block: 8px; }
+#metric-nodes-tooltip thead th { background: light-dark(#f1f5f9, var(--base, #151f2c)); font-weight: 600; color: light-dark(#455971, var(--muted, #aebccb)); }
+#metric-nodes-tooltip th:first-child { text-align: left; max-width: 24ch; white-space: normal; overflow-wrap: anywhere; }
+#metric-nodes-tooltip tbody tr { background: var(--paper, light-dark(#fff, #1d2836)); }
+#metric-nodes-tooltip tbody tr:last-child > * { border-bottom: none; }
+#metric-nodes-tooltip tbody tr.warning { background: light-dark(#fff4cc, #403520); }
+#metric-nodes-tooltip td.error { color: light-dark(#b4232a, #ff9996); background: light-dark(#fee2e2, #48282e); font-weight: 600; }
+#metric-nodes-tooltip td.unavailable { text-align: center; color: light-dark(#526171, var(--muted, #aebccb)); }
+@media (max-width: 520px) {
+    #metric-nodes-tooltip :is(caption, th, td) { padding: 5px 4px; font-size: 11px; white-space: normal; }
+    #metric-nodes-tooltip thead th:last-child { max-width: 10ch; }
+}
+#progress-monitor .metric-badge.warning { color: light-dark(#805100, #edd195); background: light-dark(#fff4cc, #403520); border-color: light-dark(#edcf74, #edd195); }
+#progress-monitor .metric-badge.error { color: light-dark(#b4232a, #ff9996); background: light-dark(#fee2e2, #48282e); border-color: light-dark(#f5b9bc, var(--line, #394a5e)); }
+#progress-monitor .metric-badge:focus-visible { outline: 2px solid light-dark(#1c65b6, var(--blue, #8bc3ff)); }
+
+/* Orchestrator Status */
+#progress-monitor .orchestrator-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+#progress-monitor .status-icon.running {
+    color: light-dark(#187341, #81d7aa);
+    animation: download-pulse 2s infinite;
+}
+#progress-monitor .status-icon.idle { color: light-dark(#166637, #81d7aa); }
+#progress-monitor .status-icon.error { color: light-dark(#b32630, #ff9996); }
+@keyframes download-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+@keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 8px #238636; }
+    50% { opacity: 0.6; box-shadow: 0 0 4px #238636; }
+}
+@keyframes idle-pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 4px #166637; }
+    50% { opacity: 0.65; box-shadow: 0 0 2px #166637; }
+}
+@keyframes flash {
+    0% { transform: scale(1.5); }
+    100% { transform: scale(1); }
+}
+
+/* Toggle Button */
+#progress-monitor .toggle-btn {
+    background: transparent;
+    border: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
+    color: light-dark(#526171, var(--muted, #aebccb));
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    transition: all 0.2s;
+}
+/* Let a touch anywhere on the header background hit the real button.
+   Badges sit above it so their metric tooltips remain accessible. */
+#progress-monitor .toggle-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+#progress-monitor .toggle-btn:hover {
+    background: light-dark(#e3e9f0, var(--hint, #344253));
+    color: light-dark(#293b4e, var(--ink, #e3e8ef));
+    border-color: #526171;
+}
+#progress-monitor .job-actions { display: flex; gap: 4px; }
+#progress-monitor .job-settings { display: none; }
+#progress-monitor .job-settings[aria-expanded=true],
+#progress-monitor .job-settings:hover { background: light-dark(#e3e9f0, var(--hint, #344253)); color: light-dark(#1c2c3b, var(--ink, #e3e8ef)); }
+#progress-monitor .job-settings,
+#progress-monitor .job-action-btn,
+#progress-monitor .cancel-item-btn {
+    background: transparent;
+    color: light-dark(#526171, var(--muted, #aebccb));
+    border: 0;
+    cursor: pointer;
+    padding: 0;
+    border-radius: 3px;
+    font: 500 13px/1 system-ui, sans-serif;
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+}
+#progress-monitor .pause-item-btn:hover { background: light-dark(#e3e9f0, var(--hint, #344253)); color: light-dark(#1c2c3b, var(--ink, #e3e8ef)); }
+#progress-monitor .cancel-item-btn:hover { background: light-dark(#fcebec, #48282e); color: light-dark(#98212a, #ff9996); }
+#progress-monitor .job-action-btn.is-busy,
+#progress-monitor .cancel-item-btn.is-busy {
+    opacity: 0.6;
+    cursor: wait;
+    border-color: #576678;
+    color: light-dark(#576678, var(--muted, #aebccb));
+}
+#progress-monitor .progress-overflow-note a {
+    color: light-dark(#1c65b6, var(--blue, #8bc3ff));
+}
+#progress-monitor .progress-overflow-note {
+    padding: 8px 12px;
+    color: light-dark(#526171, var(--muted, #aebccb));
+    font-size: 11px;
+    text-align: center;
+    background: light-dark(#f6f8fa, var(--base, #151f2c));
+    border-top: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
+}
+
+#progress-monitor .job-item.queued + .progress-overflow-note { padding: 3px; }
+#progress-monitor .job-item.queued + .progress-overflow-note::before,
+#progress-monitor .job-item.queued + .progress-overflow-note::after { content: '…'; margin-inline: 8px; }
+
+/* Tree Container */
+#progress-monitor .tree-container {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+}
+#progress-monitor.collapsed .progress-content {
+    display: none;
+}
+/* Keep read-only previews free of mutation controls. */
+#progress-monitor.is-guest .job-action-btn,
+#progress-monitor.is-guest .cancel-item-btn,
+#progress-monitor.is-guest .pause-item-btn,
+#progress-monitor[data-read-only] .job-action-btn,
+#progress-monitor[data-read-only] .cancel-item-btn,
+#progress-monitor[data-read-only] .pause-item-btn {
+    display: none !important;
+}
+
+/* A standalone monitor can display live previews without a page-wide
+   toolbar stylesheet. Keep the same geometry inside an existing browser. */
+.screencast-panel { overflow: hidden; padding: 0; }
+.screencast-panel .chrome-top { border-bottom: 1px solid; }
+.screencast-panel .tabs { display: flex; align-items: flex-end; }
+.screencast-panel :is(.tab, .toolbar) { display: flex; align-items: center; }
+.screencast-panel :is(.tab-title, .omnibox) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screencast-panel .omnibox { min-width: 0; flex: 1; border-radius: 18px; }
+#progress-monitor .screencast-panel {
+    display: none;
+    flex: 0 0 clamp(320px, 34%, 490px);
+    min-width: 0;
+    position: sticky;
+    top: 49px;
+    border: 1px solid light-dark(#b7c1cc, var(--line, #394a5e));
+    border-radius: 10px;
+    background: var(--paper, light-dark(#fff, #1d2836));
+    box-shadow: 0 2px 6px #1e293b10;
+}
+#progress-monitor .screencast-panel.visible { display: block; }
+:is(#progress-monitor, .agent-browsers) .screencast-panel [hidden] { display: none; }
+:is(#progress-monitor, .agent-browsers) .chrome-top { background: light-dark(#e6e9ee, var(--hint, #344253)); border-color: light-dark(#d6d9dd, var(--line, #394a5e)); }
+:is(#progress-monitor, .agent-browsers) .tab-strip {
+    display: flex;
+    align-items: center;
+    padding: 2px 8px 0 0;
+}
+:is(#progress-monitor, .agent-browsers) .tabs {
+    position: relative;
+    min-width: 0;
+    gap: 0;
+    padding: 0 9px;
+    height: 35px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+:is(#progress-monitor, .agent-browsers) .preview-tab {
+    position: relative;
+    /* Share the strip across nodes before resorting to horizontal scrolling. */
+    flex: 1 1 260px;
+    min-width: 40px;
+    container-type: inline-size;
+    width: 260px;
+    height: 100%;
+}
+:is(#progress-monitor, .agent-browsers) .tab {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: 100%;
+    padding: 6px 32px 6px 14px;
+    gap: 9px;
+    border: 0;
+    border-radius: 10px 10px 0 0;
+    box-sizing: border-box;
+    background: transparent;
+    color: light-dark(#3c4043, var(--ink, #e3e8ef));
+    font: 400 13px/18px system-ui, sans-serif;
+    cursor: pointer;
+}
+:is(#progress-monitor, .agent-browsers) .tab :is(svg,img) { flex: none; width: 16px; height: 16px; }
+:is(#progress-monitor, .agent-browsers) .tab svg { fill: none; stroke: currentColor; stroke-width: 2.2; }
+:is(#progress-monitor, .agent-browsers) .tab:hover { background: light-dark(#ffffff70, #ffffff16); }
+:is(#progress-monitor, .agent-browsers) .preview-tab:not([hidden]):has(.tab[aria-selected=false]) + .preview-tab .tab[aria-selected=false]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    width: 1px;
+    height: 16px;
+    background: #5f63684d;
+}
+:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true] {
+    background: var(--paper, light-dark(#fff, #1d2836));
+    color: light-dark(#202124, var(--ink, #e3e8ef));
+    z-index: 1;
+}
+/* Curve the selected tab into the toolbar without adding hit targets. */
+:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true]::before,
+:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true]::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: 9px;
+    height: 9px;
+    pointer-events: none;
+    background: radial-gradient(circle at top left, transparent 8px, var(--paper, light-dark(#fff, #1d2836)) 8.5px);
+}
+:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true]::before { right: 100%; }
+:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true]::after { left: 100%; transform: scaleX(-1); }
+:is(#progress-monitor, .agent-browsers) .tab-title { text-align: left; }
+:is(#progress-monitor, .agent-browsers) .tab:focus-visible { outline-offset: -3px; }
+:is(#progress-monitor, .agent-browsers) .toolbar { padding: 5px 4px; gap: 6px; background: var(--paper, light-dark(#fff, #1d2836)); }
+:is(#progress-monitor, .agent-browsers) .chrome-top :is(.toolbar button, .close-preview, .open-preview) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    color: light-dark(#5f6368, var(--muted, #aebccb));
+    cursor: pointer;
+}
+:is(#progress-monitor, .agent-browsers) .chrome-top button.close-preview {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 19px;
+    height: 19px;
+    z-index: 2;
+}
+@container (max-width: 132px) {
+    :is(#progress-monitor, .agent-browsers) .tab { padding: 6px 8px; gap: 5px; font-size: 12px; }
+    :is(#progress-monitor, .agent-browsers) .chrome-top button.close-preview { right: 3px; }
+    :is(#progress-monitor, .agent-browsers) .preview-tab:not(:hover, :focus-within) .close-preview { visibility: hidden; }
+    :is(#progress-monitor, .agent-browsers) .preview-tab:is(:hover, :focus-within) .tab { padding-right: 23px; }
+}
+@container (max-width: 90px) {
+    /* The same generic browser icon on every tab would crowd out the hostname. */
+    :is(#progress-monitor, .agent-browsers) .tab svg { display: none; }
+    :is(#progress-monitor, .agent-browsers) .tab { padding-inline: 5px; }
+}
+:is(#progress-monitor, .agent-browsers) .chrome-top label.open-preview {
+    position: relative;
+    color: light-dark(#35383c, var(--ink, #e3e8ef));
+    width: 28px;
+    height: 28px;
+}
+:is(#progress-monitor, .agent-browsers) .open-preview select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+:is(#progress-monitor, .agent-browsers) .open-preview:focus-within { outline: 2px solid light-dark(#3575c9, var(--blue, #8bc3ff)); }
+:is(#progress-monitor, .agent-browsers) .chrome-top :is(.toolbar button:enabled, .close-preview, .open-preview):hover {
+    background: #20212412;
+}
+:is(#progress-monitor, .agent-browsers) .chrome-top .toolbar button:disabled { color: light-dark(#bdc1c6, var(--muted, #aebccb)); cursor: default; }
+:is(#progress-monitor, .agent-browsers) .chrome-top :is(.toolbar button, .close-preview, .open-preview) svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+:is(#progress-monitor, .agent-browsers) .chrome-top button.close-preview svg { width: 14px; height: 14px; stroke-width: 1.8; }
+:is(#progress-monitor, .agent-browsers) .omnibox {
+    background: light-dark(#f1f3f4, var(--base, #151f2c));
+    color: light-dark(#3c4043, var(--ink, #e3e8ef));
+    padding: 6px 12px;
+    font: 13px/19px system-ui, sans-serif;
+    text-decoration: none;
+}
+:is(#progress-monitor, .agent-browsers) .omnibox:hover { background: light-dark(#e8eaed, var(--hint, #344253)); }
+:is(#progress-monitor, .agent-browsers) .omnibox[href]::before {
+    content: "";
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    vertical-align: -3px;
+    margin-right: 8px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235f6368' stroke-width='1.5'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M8 4.5V6M8 7.5v4'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+:is(#progress-monitor, .agent-browsers) .screencast-frame {
+    display: block;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+    padding: 0;
+    background: light-dark(#f6f8fa, var(--base, #151f2c));
+    text-decoration: none !important;
+    overflow: hidden;
+}
+:is(#progress-monitor, .agent-browsers) .screencast-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+}
+:is(#progress-monitor, .agent-browsers) .screencast-frame img[data-cover] {
+    object-fit: contain;
+    object-position: center;
+}
+:is(#progress-monitor, .agent-browsers) .screencast-placeholder {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 10px;
+    color: light-dark(#3a5279, var(--blue, #8bc3ff));
+    background:
+        radial-gradient(#436eb51a 1px, transparent 1px) center / 16px 16px,
+        linear-gradient(120deg, light-dark(#f3f0ff, var(--base, #151f2c)), light-dark(#eef6ff, var(--paper, light-dark(#fff, #1d2836))) 55%, light-dark(#e7faf6, var(--base, #151f2c)));
+    font-weight: 600;
+}
+:is(#progress-monitor, .agent-browsers) .screencast-placeholder-icon {
+    width: 36px;
+    height: 36px;
+    padding: 8px;
+    border-radius: 14px;
+    background: var(--paper, light-dark(#fff, #1d2836));
+    box-shadow: 0 3px 12px #3758a21c;
+    fill: none;
+    stroke: light-dark(#4268ba, var(--blue, #8bc3ff));
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+:is(#progress-monitor, .agent-browsers) .screencast-placeholder:not(.finished) .capture-check { display: none; }
+:is(#progress-monitor, .agent-browsers) .screencast-placeholder.finished .screencast-placeholder-icon { stroke: light-dark(#148166, #81d7aa); }
+
+/* Idle Message */
+#progress-monitor .idle-message {
+    color: light-dark(#526171, var(--muted, #aebccb));
+    font-style: normal;
+    padding: 8px 0;
+    text-align: center;
+}
+
+/* Job Item */
+#progress-monitor .job-item {
+    background: var(--paper, light-dark(#fff, #1d2836));
+    border: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
+    border-radius: 4px;
+    margin-bottom: 8px;
+    container-type: inline-size;
+    overflow: hidden;
+    font: 400 12px/1.5 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+#progress-monitor .job-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    cursor: pointer;
+    background: var(--paper, light-dark(#fff, #1d2836));
+}
+#progress-monitor .expanded > .job-header {
+    background: linear-gradient(100deg, light-dark(#f5f8ff, var(--hint, #344253)), var(--paper, light-dark(#fff, #1d2836)) 56%);
+    box-shadow: inset 3px 0 #5287db;
+}
+#progress-monitor .job-header:hover { background: light-dark(#f3f7fc, var(--base, #151f2c)); }
+#progress-monitor .job-header-link {
+    flex: 1;
+    min-width: 0;
+}
+/* The Django admin underlines every link, including each field/value pair. */
+#progress-monitor .job-header a {
+    text-decoration: none !important;
+    text-underline-offset: 3px;
+}
+#progress-monitor .job-header a:is(:hover, :focus-visible) {
+    color: light-dark(#175b9f, var(--blue, #8bc3ff));
+}
+#progress-monitor .job-header a:focus-visible,
+#progress-monitor .job-header a.job-badge:hover {
+    text-decoration: underline !important;
+}
+/* Let long job names truncate before they displace the tabs or controls. */
+#progress-monitor .job-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 26px;
+}
+#progress-monitor .job-title-link {
+    flex: 1 1 180px;
+    min-width: 0;
+    color: light-dark(#627084, var(--muted, #aebccb));
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+#progress-monitor .job-title-link strong {
+    color: light-dark(#172536, var(--ink, #e3e8ef));
+    font-size: 14px;
+    font-weight: 650;
+}
+#progress-monitor .job-stats { margin-inline-start: auto; }
+#progress-monitor .job-badges,
+#progress-monitor .job-stats {
+    display: flex;
+    gap: 4px 10px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+#progress-monitor .job-badges { margin-top: 3px; gap: 4px; }
+#progress-monitor .job-usage {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    max-width: 100%;
+    border-radius: 4px;
+    background: light-dark(#eef2f7, var(--base, #151f2c));
+    color: light-dark(#33465b, var(--ink, #e3e8ef));
+    font-variant-numeric: tabular-nums;
+}
+#progress-monitor .job-usage > span {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    gap: 1px;
+}
+#progress-monitor .job-usage > span + span {
+    border-inline-start: 1px solid light-dark(#c7d1df, var(--line, #394a5e));
+    padding-inline-start: 2px;
+}
+#progress-monitor .job-usage a.job-badge b { color: inherit; }
+#progress-monitor :is(.job-resources, .job-usage) b {
+    text-align: center;
+    font-size: 10px;
+    color: light-dark(#53677e, var(--muted, #aebccb));
+}
+#progress-monitor .job-badges .job-badge {
+    padding: 3px 6px;
+    border-radius: 3px;
+    color: light-dark(#6243a1, #c5b0ff);
+    background: light-dark(#f0ecff, var(--base, #151f2c));
+    line-height: 18px;
+    font-weight: 400;
+}
+#progress-monitor .job-resources {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    border-radius: 4px;
+    background: light-dark(#e7eef5, var(--base, #151f2c));
+    color: light-dark(#263e54, var(--ink, #e3e8ef));
+    font-variant-numeric: tabular-nums;
+    cursor: help;
+}
+#progress-monitor .job-resources > .job-badge { white-space: nowrap; }
+#progress-monitor .job-resources > .job-badge + .job-badge { border-inline-start: 1px solid light-dark(#c7d1df, var(--line, #394a5e)); border-radius: 0; }
+#progress-monitor .job-resources .job-badge,
+#progress-monitor .job-usage .job-badge {
+    background: transparent;
+    color: inherit;
+    padding: 3px 5px;
+}
+#progress-monitor .job-badges .job-badge.warning { color: light-dark(#994207, #edd195); background: light-dark(#ffedd5, #403520); }
+#progress-monitor .job-badges .job-badge.error { color: light-dark(#b4232a, #ff9996); background: light-dark(#fee2e2, #48282e); }
+#progress-monitor .job-badges .job-badge.blocked { color: #fff; background: #991b1b; }
+/* Underline measured limits in their own color. Leave projections unlined. */
+#progress-monitor .job-usage .job-badge:is(.warning, .error):not(.projected) {
+    border-bottom-style: solid;
+    border-bottom-width: 2px;
+    padding-bottom: 1px;
+}
+#progress-monitor .job-usage .job-badge.warning { border-bottom-color: light-dark(#d97706, #edd195); }
+#progress-monitor .job-usage .job-badge.error { border-bottom-color: light-dark(#dc2626, #ff9996); }
+#progress-monitor .job-badges a.job-badge:hover { box-shadow: inset 0 0 0 1px currentColor; }
+#progress-monitor .job-stats .duration-badge {
+    padding-inline-start: 10px;
+    border-inline-start: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
+}
+#progress-monitor .job-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    min-width: 0;
+    color: light-dark(#203247, var(--ink, #e3e8ef));
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+#progress-monitor .job-stats .job-badge {
+    color: light-dark(#526171, var(--muted, #aebccb));
+    font-weight: 400;
+    gap: 3px;
+}
+#progress-monitor .job-stats .job-badge { font-weight: 600; white-space: nowrap; }
+#progress-monitor .job-stats .done { color: light-dark(#117357, #81d7aa); }
+#progress-monitor .job-stats .failed { color: light-dark(#985409, #edd195); }
+#progress-monitor .job-stats :is(.done, .failed) svg { stroke-width: 2.2; opacity: 1; }
+/* Split the available space evenly regardless of title length. Reserve
+   the same stats columns across running rows, including missing values. */
+#progress-monitor .job-info:has(.job-tabs) .job-title-link { flex: 1 1 0; }
+#progress-monitor .job-tree:has(.compact.started .machine) { --machine-width: 12ch; }
+@container (min-width: 601px) {
+    #progress-monitor .compact.started .job-stats {
+        display: grid;
+        /* Each counter needs room for its icon, gap and trailing space. */
+        grid-template-columns: var(--machine-width, 0px) calc(var(--done-width) + 28px) var(--failed-width) minmax(13ch, auto);
+        gap: 0;
+        flex: none;
+    }
+    #progress-monitor .compact.started .machine { grid-column: 1; margin-right: 8px; }
+    #progress-monitor .compact.started .machine span { overflow: hidden; text-overflow: ellipsis; }
+    #progress-monitor .compact.started .done { grid-column: 2; padding-right: 8px; }
+    #progress-monitor .compact.started .failed { grid-column: 3; }
+    #progress-monitor .compact.started .duration-badge { grid-column: 4; }
+    #progress-monitor .compact .duration-badge { min-width: 13ch; box-sizing: border-box; text-align: right; }
+}
+#progress-monitor .job-tabs {
+    display: flex;
+    flex: 1 1 0;
+    height: 28px;
+    padding: 2px 5px 0;
+    border-radius: 7px;
+    background: light-dark(#e6e9ee, var(--hint, #344253));
+}
+#progress-monitor .job-tabs .preview-tab { flex-basis: 190px; max-width: 250px; }
+#progress-monitor .job-tabs .tab {
+    display: flex;
+    align-items: center;
+    padding: 3px 8px;
+    gap: 6px;
+    border-radius: 7px 7px 0 0;
+    font-size: 12px;
+}
+#progress-monitor .job-tabs .tab-title {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+#progress-monitor .job-toggle {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    flex: none;
+    border-radius: 3px;
+    border: none;
+    background: transparent;
+    color: light-dark(#43576d, var(--muted, #aebccb));
+    cursor: pointer;
+    padding: 0;
+}
+#progress-monitor :is(.job-toggle, .task-toggle)::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+}
+#progress-monitor :is(.job-toggle, .task-toggle)[aria-expanded=true]::before { transform: rotate(45deg); }
+#progress-monitor .job-toggle:hover { background: light-dark(#e1ebf5, var(--hint, #344253)); }
+#progress-monitor .compact .job-header { align-items: center; padding-block: 6px; }
+/* Let queued cards recede behind the running work. Keep controls at full
+   contrast on hover and keyboard focus, including when a card is expanded. */
+#progress-monitor .job-item.queued {
+    background: transparent;
+    border-color: light-dark(#e1e6eb, var(--line, #394a5e));
+}
+#progress-monitor .job-item.queued > .job-header {
+    background: transparent;
+    box-shadow: none;
+}
+#progress-monitor .job-item.queued > .job-header:not(:hover, :focus-within) { opacity: .78; }
+#progress-monitor .job-item.queued .job-title-link strong { color: light-dark(#405061, var(--muted, #aebccb)); }
+#progress-monitor .job-item.queued .job-stats .job-badge { color: light-dark(#526171, var(--muted, #aebccb)); }
+#progress-monitor .job-item.queued .progress-bar.job { background: #8998a7; }
+#progress-monitor .job-item.queued.compact { margin-bottom: 0; }
+#progress-monitor .compact.queued .job-stats { flex: none; flex-wrap: nowrap; }
+#progress-monitor .compact.queued .status-badge { min-width: 15ch; }
+#progress-monitor .job-item.queued.compact + .job-item.expanded { margin-top: 8px; }
+#progress-monitor .compact .job-progress { padding: 0; border: 0; }
+#progress-monitor .compact .progress-bar-container { height: 2px; }
+@container (max-width: 799px) {
+    #progress-monitor .job-badges .job-badge { padding-inline: 3px; gap: 3px; font-size: 11px; }
+    #progress-monitor .job-info { gap: 5px; }
+    #progress-monitor .job-info:has(.job-tabs) .job-title-link > span { display: none; }
+    #progress-monitor .job-title-link { flex-basis: 0; }
+    #progress-monitor .job-settings { display: grid; place-items: center; }
+    #progress-monitor .job-info:has(.job-settings[aria-expanded=false]) + .job-badges {
+        &:not(:has(.job-resources)), > :not(.job-resources) { display: none; }
+    }
+}
+
+@container (max-width: 600px) {
+    /* Leave room for three-digit CPU percentages without shrinking the icons. */
+    #progress-monitor .job-badges { gap: 3px; }
+    #progress-monitor .job-badges .job-badge { padding-inline: 2px; gap: 2px; }
+    /* Reserve the middle of the row for live tabs, even with two counts. */
+    #progress-monitor .job-info { gap: 3px; }
+    #progress-monitor .job-info .job-title-link { flex: none; }
+    #progress-monitor .job-title-link span,
+    #progress-monitor .job-stats :is(.machine, .status-badge, .duration-badge) { display: none; }
+    #progress-monitor .job-stats { flex: none; }
+    /* Stack the title and queue metadata within the normal control height
+       so long localized dates cannot squeeze the domain out of view. */
+    #progress-monitor .queued .job-info {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: 0;
+        line-height: 1;
+    }
+    #progress-monitor .queued .job-actions { grid-area: 1 / 2 / 3 / 3; }
+    #progress-monitor .queued .job-title-link strong { font-size: 13px; }
+    #progress-monitor .queued .job-title-link strong span { display: inline; }
+    #progress-monitor .queued .job-stats { margin: 0; font-size: 11px; }
+    /* Let the ETA replace submission age instead of wrapping onto a third line. */
+    #progress-monitor .queued .job-stats:has([data-retry-at], [data-rate-limited-until]) { flex-wrap: nowrap; min-width: 0; }
+    #progress-monitor .queued .job-stats :is([data-retry-at], [data-rate-limited-until]) ~ time.duration-badge { display: none; }
+    #progress-monitor .queued .job-stats .status-badge.queued { display: inline-flex; font-size: inherit; min-width: 16ch; }
+    #progress-monitor .queued .job-stats time.duration-badge { display: block; font-size: inherit; padding-inline-start: 6px; }
+    #progress-monitor .job-tabs .preview-tab { min-width: 28px; }
+    #progress-monitor .job-tabs .tab { gap: 3px; padding-inline: 4px; }
+}
+
+@container (max-width: 410px) {
+    /* With both caps the page icon pushes the second pair onto a new line
+       on phones. Align the limits without stacking shorter, uncapped totals. */
+    #progress-monitor .job-usage:has(> span:first-child > a):has(> span + span > a) {
+        flex-direction: column;
+        align-items: stretch;
+        > span { justify-content: space-between; }
+        > span + span {
+            border: 0;
+            padding: 0;
+            border-top: 1px solid light-dark(#c7d1df, var(--line, #394a5e));
+        }
+    }
+}
+
+/* Progress Bar */
+#progress-monitor .progress-bar-container {
+    height: 4px;
+    background: light-dark(#e3e9f0, var(--hint, #344253));
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+}
+#progress-monitor .progress-bar {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.5s ease-out;
+    position: relative;
+}
+#progress-monitor .progress-bar.job {
+    background: linear-gradient(90deg, #098675, #33b585);
+}
+#progress-monitor .progress-bar.task {
+    background: linear-gradient(90deg, #585bc9, #3683e5, #21a9c2);
+}
+#progress-monitor .progress-bar.step {
+    background: linear-gradient(90deg, #8957e5 0%, light-dark(#a371f7, #36304e) 100%);
+}
+#progress-monitor .progress-bar.indeterminate {
+    background: linear-gradient(90deg, transparent 0%, #1c65b6 50%, transparent 100%);
+    animation: indeterminate 1.5s infinite linear;
+    width: 30% !important;
+}
+@keyframes indeterminate {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(400%); }
+}
+
+/* Job Body */
+#progress-monitor .job-body {
+    padding: 0 14px 14px;
+}
+#progress-monitor .job-progress {
+    padding: 0 14px 6px;
+    border-bottom: 1px solid light-dark(#e3e9f0, var(--line, #394a5e));
+}
+
+/* With several URLs in flight, keep the hook columns aligned as the
+   number of running and finished hooks changes between polls. */
+/* Use the same inset and icon slots before and after a capture starts.
+   The URL and cancel button must stay put while the favicon loads. */
+#progress-monitor .task-header.parallel { padding: 3px 8px; gap: 6px; }
+#progress-monitor .parallel .task-header-link,
+#progress-monitor .task-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    color: light-dark(#526171, var(--muted, #aebccb));
+    font: 11px/1.4 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+}
+#progress-monitor .parallel .task-toggle { flex: 1; }
+#progress-monitor .task-toggle:hover { background: light-dark(#f3f7fc, var(--base, #151f2c)); }
+#progress-monitor .task-toggle::before { flex: none; box-sizing: border-box; width: 7px; height: 7px; margin: 3.5px; }
+#progress-monitor .parallel .task-favicon { position: static; transform: none; }
+#progress-monitor .parallel .task-favicon svg { width: 100%; height: 100%; }
+#progress-monitor .task-toggle[aria-expanded=true] { padding: 8px; }
+#progress-monitor .task-toggle .task-title { flex: 1; text-align: left; }
+#progress-monitor .task-stage { width: 22%; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+#progress-monitor .task-stage.running { color: light-dark(#175b9f, var(--blue, #8bc3ff)); }
+#progress-monitor .task-toggle .error { color: light-dark(#b32630, #ff9996); }
+#progress-monitor .hook-progress { width: 46px; text-align: right; }
+#progress-monitor .task-toggle .progress-bar-container { width: 15%; }
+#progress-monitor .task-toggle .progress-bar { display: block; }
+#progress-monitor .parallel .duration-badge { width: 55px; text-align: right; }
+@container (max-width: 650px) {
+    #progress-monitor .parallel .duration-badge { display: none; }
+    #progress-monitor .parallel .task-header-link,
+    #progress-monitor .task-toggle { gap: 4px; }
+    #progress-monitor .task-toggle .progress-bar-container { width: 10%; }
+}
+@container (max-width: 480px) {
+    #progress-monitor .parallel .task-toggle { flex-wrap: wrap; }
+    #progress-monitor .task-toggle .task-title { flex-basis: calc(100% - 38px); }
+    #progress-monitor .task-stage { width: 47%; }
+    #progress-monitor .task-toggle .progress-bar-container { flex: 1; }
+}
+
+/* Task List */
+#progress-monitor .task-item {
+    background: var(--paper, light-dark(#fff, #1d2836));
+    overflow: hidden;
+}
+#progress-monitor .task-item + .task-item { border-top: 1px solid light-dark(#e3e9f0, var(--line, #394a5e)); }
+#progress-monitor .task-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+}
+#progress-monitor .task-header:hover {
+    background: rgba(88, 166, 255, 0.05);
+}
+#progress-monitor .task-header-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+}
+#progress-monitor a.task-header-link:visited {
+    color: inherit;
+}
+/* Setup belongs to the job. Align its label with the first row of
+   hooks even when more hooks arrive on the next poll. */
+#progress-monitor .job-setup {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 6px 8px;
+}
+#progress-monitor .job-setup > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: light-dark(#526171, var(--muted, #aebccb));
+    font-weight: 500;
+    min-height: 30px;
+    white-space: nowrap;
+}
+#progress-monitor .job-setup .step-list {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+}
+#progress-monitor .task-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: 84px;
+    height: 52px;
+    flex: 0 0 84px;
+    border-radius: 6px;
+    border: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
+    background: var(--paper, light-dark(#fff, #1d2836));
+    color: light-dark(#576678, var(--muted, #aebccb));
+    overflow: hidden;
+    text-decoration: none;
+}
+#progress-monitor .task-preview:hover {
+    border-color: #1c65b6;
+    box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.2);
+}
+#progress-monitor .task-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+}
+#progress-monitor .task-preview img:not([data-loaded]),
+#progress-monitor img.task-favicon:not([data-loaded]) {
+    visibility: hidden;
+}
+#progress-monitor .task-preview-loading {
+    position: absolute;
+    font-size: 20px;
+}
+#progress-monitor .task-preview img[data-loaded] + .task-preview-loading {
+    display: none;
+}
+#progress-monitor .task-preview.placeholder {
+    font-size: 20px;
+}
+#progress-monitor .task-info {
+    flex: 1;
+    min-width: 0;
+}
+#progress-monitor .task-title-line {
+    display: flex;
+    align-items: center;
+    position: relative;
+    gap: 8px;
+    min-width: 0;
+}
+#progress-monitor .task-title-line:has(.task-favicon) { padding-left: 23px; }
+#progress-monitor .task-header a.task-header-link,
+#progress-monitor .task-header a.task-preview,
+#progress-monitor .toolbar a.omnibox {
+    text-decoration: none !important;
+}
+#progress-monitor .task-header-link:hover .task-title { color: light-dark(#175b9f, var(--blue, #8bc3ff)); }
+#progress-monitor .task-preview canvas { width: 100%; height: 100%; }
+#progress-monitor .runner-message {
+    background: light-dark(#f0f6fc, var(--base, #151f2c));
+    color: light-dark(#38495c, var(--muted, #aebccb));
+    padding: 8px 14px;
+}
+#progress-monitor .runner-message a { color: light-dark(#175b9f, var(--blue, #8bc3ff)); }
+#progress-monitor .job-queued {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    color: light-dark(#526171, var(--muted, #aebccb));
+}
+#progress-monitor .job-queued a { text-decoration: none !important; }
+#progress-monitor .job-queued a:hover { color: light-dark(#175b9f, var(--blue, #8bc3ff)); }
+#progress-monitor .task-favicon {
+    width: 16px;
+    height: 16px;
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    border-radius: 3px;
+    object-fit: cover;
+    object-position: top center;
+    background: var(--paper, light-dark(#fff, #1d2836));
+    flex: 0 0 16px;
+}
+#progress-monitor .task-title {
+    margin-right: auto;
+    color: light-dark(#1c2c3b, var(--ink, #e3e8ef));
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#progress-monitor .task-url {
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 11px;
+    color: light-dark(#293b4e, var(--ink, #e3e8ef));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#progress-monitor .task-meta {
+    font-size: 10px;
+    color: light-dark(#526171, var(--muted, #aebccb));
+    margin-top: 2px;
+}
+#progress-monitor .task-progress {
+    padding: 0 12px 8px;
+}
+#progress-monitor .status-badge:is([data-rate-limited-until], [data-retry-at])::before { display: none; }
+#progress-monitor .queued .job-stats .status-badge:is([data-rate-limited-until], [data-retry-at]),
+span[data-rate-limited-until] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    padding: 2px 6px;
+    border-radius: 6px;
+    color: light-dark(#9a3412, #edd195);
+    background: light-dark(#ffedd5, #403520);
+    font: 600 11px/16px system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+#progress-monitor .task-retry {
+    flex: 0 0 auto;
+    max-width: 54%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: light-dark(#88520c, #edd195);
+    font-size: 11px;
+    line-height: 18px;
+}
+#progress-monitor .task-retry + .task-retry { display: flex; color: light-dark(#526171, var(--muted, #aebccb)); }
+@container (max-width: 480px) {
+    #progress-monitor .queued-compact .task-header:has(.task-retry) { gap: 4px; }
+    #progress-monitor .queued-compact .task-header:has(.task-retry) .url-prefix { display: none; }
+}
+#progress-monitor .task-queued-icon {
+    flex: 0 0 6px;
+    height: 6px;
+    margin-inline: 4px;
+    border-radius: 50%;
+    background: #8594a3;
+}
+#progress-monitor .task-queued-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 18px;
+    color: light-dark(#576678, var(--muted, #aebccb));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Hook badges sit in a fixed grid. Every cell has the same width, so a
+   running hook's growing duration or a new hook never reflows the rest;
+   new hooks are appended in the order they first appear. */
+#progress-monitor .step-list {
+    padding: 6px 8px;
+    background: var(--paper, light-dark(#fff, #1d2836));
+    border-top: 1px solid light-dark(#e3e9f0, var(--line, #394a5e));
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 3px 4px;
+}
+#progress-monitor .step-badge {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 18px;
+    padding: 0 5px 1px;
+    border-radius: 3px;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 10px;
+    line-height: 12px;
+    background-color: light-dark(#eef2f6, var(--base, #151f2c));
+    color: light-dark(#526171, var(--muted, #aebccb));
+    overflow: hidden;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color 0.4s ease, color 0.4s ease;
+    animation: hook-badge-enter 0.35s ease-out;
+}
+@keyframes hook-badge-enter {
+    from { opacity: 0; transform: translateY(3px); }
+}
+#progress-monitor .step-badge[href]:hover {
+    background-color: light-dark(#d5dde6, var(--hint, #344253));
+    color: light-dark(#1c2c3b, var(--ink, #e3e8ef));
+}
+/* Django's base.css underlines links via a (1,1,2)-specificity :not() rule. */
+#progress-monitor .step-list a.step-badge {
+    text-decoration: none;
+}
+#progress-monitor .step-list a.step-badge[href]:hover .badge-label {
+    text-decoration: underline;
+}
+#progress-monitor .step-badge .badge-icon {
+    flex: 0 0 12px;
+    text-align: center;
+}
+#progress-monitor .badge-icon svg, #progress-monitor .badge-icon img {
+    width: 12px;
+    height: 12px;
+    vertical-align: middle;
+}
+#progress-monitor .step-badge.started .badge-icon::before {
+    content: '';
+    display: block;
+    width: 7px;
+    height: 7px;
+    margin: 0 auto;
+    border: 1.5px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: hook-badge-spin 0.9s linear infinite;
+}
+@keyframes hook-badge-spin {
+    to { transform: rotate(360deg); }
+}
+#progress-monitor .step-badge .badge-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    /* The tooltip has the full hook name. Keep the time and status in view. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#progress-monitor .step-badge .badge-time {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.92;
+}
+/* Duration on a log scale (--hook-scale 0..1) as a hairline along the
+   bottom, so slow hooks still stand out at a glance. It only ever grows. */
+#progress-monitor .step-badge .badge-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: currentColor;
+    opacity: 0.6;
+    transform-origin: left center;
+    transform: scaleX(var(--hook-scale, 0));
+    transition: transform 1s linear;
+}
+/* Running foreground hooks are what the capture is waiting on: the
+   brightest cells in the grid. Background (.bg) hooks run for the whole
+   capture, so while running they recede to a faint amber. */
+#progress-monitor .step-badge.started {
+    background-color: rgba(240, 183, 47, 0.22);
+    color: light-dark(#754400, #edd195);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(240, 183, 47, 0.8), 0 0 10px rgba(240, 183, 47, 0.25);
+}
+#progress-monitor .step-badge.started.bg {
+    background-color: rgba(210, 153, 34, 0.05);
+    color: light-dark(#805409, #edd195);
+    font-weight: normal;
+    box-shadow: none;
+}
+#progress-monitor .step-badge.succeeded {
+    background-color: rgba(63, 185, 80, 0.1);
+    color: light-dark(#187341, #81d7aa);
+}
+#progress-monitor .step-badge.failed {
+    background-color: rgba(248, 81, 73, 0.12);
+    color: light-dark(#b32630, #ff9996);
+}
+/* The navigation error is already highlighted in the task header.
+   Keep each affected result inspectable without repeating the red fill. */
+#progress-monitor .step-badge.failed.dependent {
+    background-color: rgba(110, 118, 129, 0.06);
+    color: light-dark(#576678, var(--muted, #aebccb));
+}
+#progress-monitor .step-badge.failed.dependent .badge-icon,
+#progress-monitor .task-meta strong {
+    color: light-dark(#b32630, #ff9996);
+}
+#progress-monitor .step-badge.backoff {
+    background-color: rgba(210, 153, 34, 0.08);
+    color: light-dark(#86520b, #edd195);
+}
+#progress-monitor .step-badge.skipped,
+#progress-monitor .step-badge.noresults {
+    background-color: rgba(110, 118, 129, 0.08);
+    color: light-dark(#576678, var(--muted, #aebccb));
+}
+/* Keep the status text alongside the dot so color is never the only cue. */
+#progress-monitor .status-badge {
+    display: inline-flex;
+    background: transparent;
+    padding: 0;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: capitalize;
+    color: light-dark(#526171, var(--muted, #aebccb));
+}
+#progress-monitor .status-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+#progress-monitor .status-badge.sealed,
+#progress-monitor .status-badge.succeeded { color: light-dark(#186540, #81d7aa); }
+#progress-monitor .status-badge.failed { color: light-dark(#a52a32, #ff9996); }
+#progress-monitor .status-badge.paused,
+#progress-monitor .status-badge.interrupted,
+#progress-monitor .status-badge.backoff { color: light-dark(#88520c, #edd195); }
+#progress-monitor .duration-badge,
+#progress-monitor .pid-label {
+    color: light-dark(#526171, var(--muted, #aebccb));
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+#progress-monitor .pid-label { font: 11px ui-monospace, monospace; }
+
+@media (max-width: 900px) {
+    #progress-monitor .header-bar {
+        align-items: flex-start;
+        gap: 8px;
+    }
+    #progress-monitor .tree-container {
+        max-height: 310px;
+        width: 100%;
+    }
+    #progress-monitor .progress-content {
+        flex-direction: column;
+        padding: 10px 8px;
+    }
+    #progress-monitor .screencast-panel {
+        position: static;
+        order: -1;
+        width: min(100%, 430px);
+        flex-basis: auto;
+        align-self: center;
+    }
+    #progress-monitor .job-header {
+        gap: 5px;
+        padding: 7px 6px;
+    }
+    #progress-monitor .job-body {
+        padding: 0 8px 10px;
+    }
+    #progress-monitor .job-progress {
+        padding: 8px;
+    }
+    #progress-monitor .task-header {
+        padding: 5px 8px;
+        gap: 8px;
+    }
+    /* Leave the URL its own line. The bar and individual hook cells
+       already convey progress on small screens. */
+    #progress-monitor .task-meta.step-count,
+    #progress-monitor .task-title-line .pid-label {
+        display: none;
+    }
+    #progress-monitor .task-progress { padding: 0 8px 5px; }
+}
+
+@media (max-width: 520px) {
+    #progress-monitor {
+        font-size: 11px;
+    }
+    #progress-monitor .header-bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        padding: 7px 8px;
+    }
+    #progress-monitor.collapsed .header-bar {
+        align-items: center;
+        padding-block: 4px;
+    }
+    #progress-monitor .metric-strip {
+        gap: 6px 10px;
+    }
+    #progress-monitor .header-right {
+        justify-self: end;
+    }
+    #progress-monitor .toggle-btn {
+        white-space: nowrap;
+    }
+    #progress-monitor .orchestrator-status {
+        max-width: 100%;
+    }
+    #progress-monitor .tree-container {
+        max-height: 300px;
+    }
+    #progress-monitor .progress-content {
+        padding: 8px;
+    }
+    #progress-monitor .screencast-panel {
+        width: 100%;
+        align-self: stretch;
+    }
+    #progress-monitor .job-stats { gap: 4px 8px; font-size: 11px; }
+    #progress-monitor .status-badge,
+    #progress-monitor .duration-badge,
+    #progress-monitor .pid-label {
+        justify-self: start;
+    }
+    #progress-monitor .task-preview {
+        width: 56px;
+        height: 42px;
+        flex-basis: 56px;
+    }
+    #progress-monitor .step-list {
+        padding: 7px 8px;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    }
+}
+#progress-monitor .task-title.task-url {
+    display: block;
+    white-space: nowrap;
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.3;
+}

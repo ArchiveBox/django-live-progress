@@ -1,0 +1,36 @@
+[project]
+name = "django-live-progress"
+version = "0.1.0"
+description = "Monitor background jobs, tasks and live previews with Django"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "django>=6.0",
+    "psutil>=6",
+    "cryptography>=44",
+]
+
+[project.urls]
+Source = "https://github.com/ArchiveBox/django-live-progress"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff", "pytest-django", "playwright", "psycopg[binary]>=3.2", "pyright"]
+
+[build-system]
+requires = ["uv_build>=0.11.11,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.ruff]
+line-length = 140
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "settings"
+pythonpath = ["tests"]
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I"]

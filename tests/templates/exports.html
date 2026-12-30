@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Language packs</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body {margin:0; color:#182b41; background:#f6f8fa; font:14px system-ui}
+        header {padding:20px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:white;border-bottom:1px solid #d5dde6}
+        h1 {font-size:20px;margin:0}
+        button[type=submit] {background:#16667b;color:white;border:none;border-radius:5px;padding:8px 14px;cursor:pointer}
+    </style>
+</head>
+<body>
+    <header><h1>Language packs</h1>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit">{% if pending %}Export {{ pending }}{% else %}Queue translations{% endif %}</button>
+        </form>
+    </header>
+    {% if review %}{% url "review" as progress_endpoint %}{% else %}{% url "progress" as progress_endpoint %}{% endif %}
+    {% include "django_live_progress/progress_monitor.html" with progress_auto_expand=True %}
+</body>
+</html>
