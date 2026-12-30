@@ -22,10 +22,12 @@ def _cipher(salt):
 
 
 async def serve_frames(job_id, read_frame, *, prefix="progress", salt="progress.screencast"):
-    # Listen for preview requests on the worker that runs a job. Run this coroutine once per job UUID.
-    #
-    # PostgreSQL forwards each request to `await read_frame(task_id, source)`. The callback receives the task's
-    # hexadecimal ID and source as strings and returns image bytes. The maximum image size is 512 KiB.
+    """Run this coroutine on the worker for the lifetime of one job.
+
+    When a viewer requests a preview, PostgreSQL forwards the request to this worker.
+    Supply an async `read_frame(task_id, source)` function that returns the image bytes.
+    Both arguments arrive as strings. The maximum image size is 512 KiB.
+    """
 
     import psycopg
     from psycopg import sql
@@ -78,9 +80,11 @@ async def serve_frames(job_id, read_frame, *, prefix="progress", salt="progress.
 
 
 def request_frame(job_id, task_id, source: float | str, *, prefix="progress", salt="progress.screencast"):
-    # Ask the worker running `serve_frames` for an image via PostgreSQL. Pass job and task UUIDs and a timestamp or filename.
-    #
-    # Return image bytes or `None` if the preview is unavailable or the worker does not reply in time.
+    """Call from an authorized preview view to fetch the current image from `serve_frames()`.
+
+    Pass the job and task UUIDs and a source timestamp or filename. The view receives image bytes,
+    or `None` if the worker has no frame ready or the request times out.
+    """
     from psycopg import sql
 
     cipher = _cipher(salt)
