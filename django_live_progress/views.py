@@ -17,7 +17,9 @@ _header_locks = tuple(Lock() for _ in range(64))
 
 
 def cached_counts(key, compute, *, background=False, timeout=15):
-    """Offscreen tabs can read the last sample but never initiate a count."""
+    # Read progress counts from Django’s cache. On a miss, call `compute()` and store its result for `timeout` seconds.
+    #
+    # With `background=True`, return `None` on a miss so a hidden browser tab can avoid starting a database count.
     sample = cache.get(key)
     if sample is None and not background:
         with _header_locks[hash(key) % len(_header_locks)]:
@@ -26,7 +28,12 @@ def cached_counts(key, compute, *, background=False, timeout=15):
 
 
 def progress_response(request, detail, *, summary=None, audience=None, scope=(), cache_detail=True, started=None):
-    """Call after authorization. Pass a distinct audience per visibility scope to share polls."""
+    """Return this response from the view the progress panel polls. Check access before reading any job data.
+
+    Your worker updates the database or cache as tasks finish. Supply `detail()` to read the latest job and task data,
+    and optionally `summary(background=...)` for counts when the panel is collapsed or hidden. Both can return dictionaries.
+    Set `audience` to share detailed replies for two seconds only among users with identical access.
+    """
     if started is None:
         started = perf_counter()
     polling = request.GET.get("poll") == "1"

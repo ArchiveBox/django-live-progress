@@ -90,3 +90,22 @@ flowchart LR
 - [Response caching](django_live_progress/views.py) · [CPU and memory sampling](django_live_progress/metrics.py) · [PostgreSQL frame delivery](django_live_progress/frames.py)
 - **Related** · celery-progress [PyPI](https://pypi.org/project/celery-progress/) / [GitHub](https://github.com/czue/celery-progress) · django-rq [PyPI](https://pypi.org/project/django-rq/) / [GitHub](https://github.com/rq/django-rq)
 - **Used in ArchiveBox** · [View](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/progressmonitor/views.py) · [Template](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/progressmonitor/templates/progressmonitor/progress_monitor.html) · [Job cards](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/templates/static/progress-monitor.js) · [Metrics](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/progressmonitor/metrics.py)
+
+## API Reference
+
+### `progress_response`
+
+[`from django_live_progress.views import progress_response`](django_live_progress/views.py#L30)
+
+Return this response from the view the progress panel polls. Check access before reading any job data.
+
+Your worker updates the database or cache as tasks finish. Supply `detail()` to read the latest job and task data,
+and optionally `summary(background=...)` for counts when the panel is collapsed or hidden. Both can return dictionaries.
+Set `audience` to share detailed replies for two seconds only among users with identical access.
+
+```python
+progress_response(
+    request, detail, *, summary=None, audience=None, scope=(),
+    cache_detail=True, started=None,
+)
+```

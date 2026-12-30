@@ -22,7 +22,10 @@ def _cipher(salt):
 
 
 async def serve_frames(job_id, read_frame, *, prefix="progress", salt="progress.screencast"):
-    """One subscription per active job. The worker resolves sources locally."""
+    # Listen for preview requests on the worker that runs a job. Run this coroutine once per job UUID.
+    #
+    # PostgreSQL forwards each request to `await read_frame(task_id, source)`. The callback receives the task's
+    # hexadecimal ID and source as strings and returns image bytes. The maximum image size is 512 KiB.
 
     import psycopg
     from psycopg import sql
@@ -75,7 +78,9 @@ async def serve_frames(job_id, read_frame, *, prefix="progress", salt="progress.
 
 
 def request_frame(job_id, task_id, source: float | str, *, prefix="progress", salt="progress.screencast"):
-    """Request a frame since a timestamp or a saved preview by filename."""
+    # Ask the worker running `serve_frames` for an image via PostgreSQL. Pass job and task UUIDs and a timestamp or filename.
+    #
+    # Return image bytes or `None` if the preview is unavailable or the worker does not reply in time.
     from psycopg import sql
 
     cipher = _cipher(salt)

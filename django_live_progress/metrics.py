@@ -39,7 +39,10 @@ def process_usage(processes, cpu_capacity):
 
 
 async def sample_usage(processes, cpu_capacity):
-    """Sample a changing mapping of running subprocesses on their own worker."""
+    # Yield memory in bytes and CPU usage as a percentage for running subprocesses and their children.
+    #
+    # Pass a mapping of IDs to subprocesses and a function that returns the available CPU count.
+    # Use `async for` to receive samples. A sample is `None` when usage cannot be calculated.
     previous = {}
     last = monotonic()
     while True:
@@ -62,7 +65,10 @@ async def sample_usage(processes, cpu_capacity):
 
 
 def node_health(nodes, rates, since, *, health_warning, low_disk_gb, unit="tasks"):
-    """Summarize worker health and hourly throughput, including stale samples."""
+    # Summarize worker health with totals, a label and one row per machine.
+    #
+    # Pass `(id, hostname, stats)` tuples and a mapping of IDs to work rates. The summary flags samples older than
+    # `since`, high memory pressure, low disk space and high CPU load reported by `health_warning`.
     warnings = Counter()
     rows = []
     for pk, hostname, stats in nodes:
