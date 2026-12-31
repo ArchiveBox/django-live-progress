@@ -260,8 +260,8 @@ window.LiveProgress = function(configure = () => ({})) {
         ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1],
     ];
 
-    function relativeCreatedAt(createdMs) {
-        const seconds = (createdMs - serverNowMs()) / 1000;
+    function relativeCreatedAt(createdMs, nowMs = serverNowMs()) {
+        const seconds = (createdMs - nowMs) / 1000;
         const [unit, size] = dateUnits.find(([, size]) => Math.abs(seconds) >= size) || dateUnits.at(-1);
         return relativeDate.format(Math.trunc(seconds / size), unit);
     }
@@ -738,10 +738,6 @@ window.LiveProgress = function(configure = () => ({})) {
     }
 
     function setOrchestratorState(state, label) {
-        if (state === 'error') {
-            monitor.classList.remove('empty');
-            document.getElementById('metric-status').hidden = false;
-        }
         const dot = document.getElementById('orchestrator-dot');
         dot.classList.remove('stopped', 'idle', 'running', 'error');
         dot.classList.add(state);
@@ -1215,10 +1211,33 @@ window.LiveProgress = function(configure = () => ({})) {
         return onScreen && detailOnScreen && !isCollapsed && !document.hidden;
     }
     let progressRequestInFlight = false;
+    let lastSuccessfulPing = null;
     let slowSince = null;
     let actionPendingRefresh = false;
     let expandedTaskBucket = '';
     let expansionFocus = null;
+
+    const webBadge = document.getElementById('metric-web');
+    function updateLastPing() {
+        // Both timestamps come from this browser. The server clock can change
+        // between polls when a load balancer sends them to different hosts.
+        metricBadge('web', relativeCreatedAt(lastSuccessfulPing, Date.now()),
+            `Last successful ping · ${localDate.format(lastSuccessfulPing)}`, 'error');
+    }
+
+    function showProgressError(message) {
+        slowSince = null;
+        monitor.classList.remove('empty');
+        const status = document.getElementById('metric-status');
+        status.hidden = false;
+        const label = 'Server not responding';
+        setOrchestratorState('error', label);
+        status.setAttribute('aria-label', label);
+        if (lastSuccessfulPing != null) updateLastPing();
+        status.title = message || webBadge.title || label;
+        idleMessage.textContent = status.title;
+        idleMessage.style.color = 'light-dark(#b4232a, #ff9996)';
+    }
 
     function fetchProgress() {
         // Opening the result replaces the queued task's progress panel.
@@ -1268,32 +1287,31 @@ window.LiveProgress = function(configure = () => ({})) {
                     stopPolling();
                     return;
                 }
+                if (data.error) {
+                    console.error('Progress API error:', data.error, data.traceback);
+                    showProgressError('API Error: ' + data.error);
+                    return;
+                }
+                lastSuccessfulPing = Date.now();
                 const now = performance.now();
                 const responseMs = now - requestStarted;
                 // Count consecutive slow responses, never time spent away from
                 // the monitor or a single request that took ten seconds.
-                if (data.error || pollMode === 'away' || responseMs <= 500) slowSince = null;
+                if (pollMode === 'away' || responseMs <= 500) slowSince = null;
                 else slowSince ??= now;
-                const slow = slowSince != null && now - slowSince >= 10000;
+                const slow = data.is_admin && slowSince != null && now - slowSince >= 10000;
                 // Use the server that answered this poll. Load balancing can
                 // change it while the minute-long system sample stays cached.
                 const hostname = slow && data.server_hostname;
                 const latency = `${Math.round(responseMs)}ms`;
-                metricBadge('web', data.error ? 'Web error' : slow ? latency : null,
+                metricBadge('web', slow ? latency : null,
                     `Last progress request${hostname ? ' · ' + hostname : ''} · HTTP ${httpStatus} · ${Math.round(responseMs)} ms including network and JSON transfer.`,
-                    data.error ? 'error' : slow ? 'warning' : '');
+                    slow ? 'warning' : '');
                 if (hostname) {
                     const host = document.createElement('span');
                     host.className = 'metric-hostname';
                     host.textContent = hostname;
                     document.querySelector('#metric-web .metric-text').append(' - ', host);
-                }
-                if (data.error) {
-                    console.error('Progress API error:', data.error, data.traceback);
-                    setOrchestratorState('error', 'Backend not responding');
-                    idleMessage.textContent = 'API Error: ' + data.error;
-                    idleMessage.style.color = 'light-dark(#b4232a, #ff9996)';
-                    return;
                 }
                 if (data.rows) {
                     options.updateRows?.(data.rows);
@@ -1325,11 +1343,7 @@ window.LiveProgress = function(configure = () => ({})) {
                     return;
                 }
                 console.error('Progress fetch error:', error);
-                slowSince = null;
-                metricBadge('web', httpStatus ? `Web HTTP ${httpStatus}` : 'Web unavailable', `Last progress request failed after ${Math.round(performance.now() - requestStarted)} ms. ${new Date().toLocaleTimeString()}.`, 'error');
-                setOrchestratorState('error', 'Backend not responding');
-                idleMessage.textContent = 'Fetch Error: ' + error.message;
-                idleMessage.style.color = 'light-dark(#b4232a, #ff9996)';
+                showProgressError(httpStatus >= 400 ? error.message : null);
             })
             .finally(() => {
                 progressRequestInFlight = false;
@@ -1624,6 +1638,8 @@ window.LiveProgress = function(configure = () => ({})) {
             return;
         }
         updateRateLimitBadges();
+        // The collapsed monitor can go several seconds between retries.
+        if (webBadge.classList.contains('error')) updateLastPing();
         if (detailsVisible()) updateDurationBadges();
     }, 1000);
 };

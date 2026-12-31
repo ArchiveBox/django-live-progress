@@ -23,8 +23,9 @@
                 <span class="metric-badge" id="metric-disk" tabindex="0" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="1.5" width="18" height="21" rx="2"/><path d="M13 16a6 6 0 1 1 4.6-3.8"/><circle cx="12" cy="10" r="1" fill="currentColor"/><path d="m14 12 4 5a1.5 1.5 0 1 1-2.6 1.4Z" fill="currentColor" stroke-width="1"/></svg><span class="metric-text"></span></span>
                 <span class="metric-badge" id="metric-iops" tabindex="0" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg><span class="metric-text"></span></span>
                 <span class="metric-badge" id="metric-io-delay" tabindex="0" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="metric-text"></span></span>
-                <span class="metric-badge" id="metric-web" tabindex="0" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span class="metric-text"></span></span>
             </div>
+            {# Ping age is visible even when the user cannot see server metrics. #}
+            <span class="metric-badge" id="metric-web" tabindex="0" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span class="metric-text"></span></span>
             {% block metrics %}{% endblock %}
         </div>
         <div class="header-right">

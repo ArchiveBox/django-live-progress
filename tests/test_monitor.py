@@ -1,9 +1,40 @@
 import os
+import re
 from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
+from django.test import override_settings
 from playwright.sync_api import expect, sync_playwright
+
+
+@pytest.mark.django_db(transaction=True)
+def test_monitor_last_successful_ping(live_server):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(locale="en-US")
+        status = page.locator("#metric-status")
+        ping = page.locator("#metric-web")
+        # Django rejects the poll query parameters with HTTP 400 but still serves the page.
+        with override_settings(DATA_UPLOAD_MAX_NUMBER_FIELDS=0):
+            page.goto(live_server.url)
+            expect(status).to_have_text("Server not responding")
+            expect(ping).to_be_hidden()
+        expect(page.locator("#idle-message")).to_have_text("No active jobs")
+        with override_settings(DATA_UPLOAD_MAX_NUMBER_FIELDS=0):
+            expect(status).to_have_text("Server not responding")
+            expect(ping).to_be_visible()
+            expect(ping).to_have_text(re.compile(r"\d+ sec\. ago"))
+            last_ping = ping.get_attribute("title")
+            assert last_ping and last_ping.startswith("Last successful ping")
+            # Another failed poll must not reset the clock.
+            with page.expect_response(lambda response: response.status == 400):
+                first = ping.inner_text()
+            expect(ping).not_to_have_text(first)
+            expect(ping).to_have_attribute("title", last_ping)
+        expect(status).to_be_hidden()
+        expect(ping).to_be_hidden()
+        browser.close()
 
 
 @pytest.mark.django_db(transaction=True)
