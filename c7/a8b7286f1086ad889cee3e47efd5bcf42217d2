@@ -1,0 +1,40 @@
+tests/templates/exports.html
+  s_4d5480e7cb9b7a::t_6f83d7703f77de 20
+tests/urls.py
+  s_4d5480e7cb9b7a::t_1d6be55a829c84 10,52
+django_live_progress/static/django_live_progress/progress-monitor.css
+  s_4d5480e7cb9b7a::t_6f83d7703f77de 21,70,338,396,594,613,738,771,856-858,886,888,920,922,928,937-938,948,951-953,974,988,1052
+django_live_progress/templates/django_live_progress/progress_monitor.html
+  s_4d5480e7cb9b7a::t_6f83d7703f77de 43
+pyproject.toml
+  s_4d5480e7cb9b7a::t_1d6be55a829c84 4
+tests/test_tree.py
+  s_4d5480e7cb9b7a::t_1d6be55a829c84 12,33,35,39
+django_live_progress/tree.py
+  s_4d5480e7cb9b7a::t_1d6be55a829c84 36,44,60-63,73,167,191,193,220,298
+  s_4d5480e7cb9b7a::t_b73c4c41a8b494 339-341,343
+.github/workflows/tests.yml
+  s_4d5480e7cb9b7a::t_54d084aecd3c19 52
+README.md
+  s_4d5480e7cb9b7a::t_ced6f80854b955 92,98,117
+django_live_progress/__init__.py
+  s_4d5480e7cb9b7a::t_2f5c0ed44c3d6f 14
+django_live_progress/static/django_live_progress/live.js
+  s_4d5480e7cb9b7a::t_1eff6cef859a54 3,23,66,79,105,152,176,178-180,185,189,192-195,199,201-205,207-208,211-215,220-221,226-227,230-232,244,248-249,251-252,259-261,264,272-273,279,282,288,296-299,301,303,307,404,489,659,678,682-683,722,726,728,731,746,752,771-772,777-779,862,864,1016,1049,1060-1061,1064,1082-1083,1085,1162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c7a8b7286f1086ad889cee3e47efd5bcf42217d2",
+  "prompts": {},
+  "sessions": {
+    "s_4d5480e7cb9b7a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5b7-d087-7771-acaf-9a46e7b66d73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
