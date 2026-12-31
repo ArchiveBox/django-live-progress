@@ -3,10 +3,10 @@
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence, Set
 from datetime import datetime
-from typing import Any, NamedTuple, Protocol, TypedDict
+from typing import Any, NamedTuple, Protocol, TypedDict, cast
 
 from django.core.cache import cache
-from django.db.models import CharField, Count, Q, QuerySet
+from django.db.models import CharField, Count, Model, Q, QuerySet
 from django.db.models.functions import Cast
 
 type Row = dict[str, Any]
@@ -294,7 +294,7 @@ class StepResult(Protocol):
 _STEP_ORDER = {"started": 0, "queued": 1, "succeeded": 2, "noresults": 3, "failed": 4}
 
 
-class StepResults[T: StepResult]:
+class StepResults[T: Model]:
     """Select the latest result per step from rows ordered oldest first.
 
     Successful outputs from this run remain available for previews until
@@ -315,7 +315,10 @@ class StepResults[T: StepResult]:
         self.latest: dict[tuple[str, str | None], T] = {}
         self.successful: list[T] = []
         self.process_ids: set[str] = set()
-        for row in rows:
+        # Django declares field descriptors on the model class. Read their
+        # values on the instance and keep the concrete model for callers.
+        for result in rows:
+            row = cast(StepResult, result)
             if since is not None and row.status not in active:
                 updated = row.end_ts or row.start_ts or row.modified_at or row.created_at
                 if updated is None or updated < since:
@@ -329,16 +332,16 @@ class StepResults[T: StepResult]:
                 and row.start_ts < attempt_started_at
             ):
                 continue
-            self.current.append(row)
-            self.latest[key(row)] = row
+            self.current.append(result)
+            self.latest[key(result)] = result
             if row.status == "succeeded":
-                self.successful.append(row)
+                self.successful.append(result)
             if row.process_id:
                 self.process_ids.add(str(row.process_id))
 
     def ordered(self) -> Iterable[T]:
         def order(key: tuple[str, str | None]) -> tuple[int, str, str]:
-            return _STEP_ORDER.get(self.latest[key].status, len(_STEP_ORDER)), key[0], key[1] or ""
+            return _STEP_ORDER.get(cast(StepResult, self.latest[key]).status, len(_STEP_ORDER)), key[0], key[1] or ""
 
         return (self.latest[key] for key in sorted(self.latest, key=order))
 
