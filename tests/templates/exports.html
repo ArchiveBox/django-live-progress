@@ -18,6 +18,6 @@
         </form>
     </header>
     {% if review %}{% url "review" as progress_endpoint %}{% else %}{% url "progress" as progress_endpoint %}{% endif %}
-    {% include "django_live_progress/progress_monitor.html" with progress_auto_expand=True %}
+    {% include "django_live_progress/progress_monitor.html" with progress_auto_expand=True progress_hide_when_idle=pending %}
 </body>
 </html>

@@ -2,9 +2,9 @@ window.LiveProgress = function(configure = () => ({})) {
     const monitor = document.getElementById('progress-monitor');
     // Opening the files view can remove the panel before this deferred script runs.
     if (!monitor) return;
-    // Only the embedded admin strip starts empty. Dedicated Activity and
-    // task pages need their controls even when the queue is idle.
-    const hideWhenIdle = monitor.classList.contains('empty');
+    // A server-rendered queue can start visible and become idle after a poll.
+    // Dedicated task pages keep their controls even when no work remains.
+    const hideWhenIdle = monitor.hasAttribute('data-hide-when-idle') || monitor.classList.contains('empty');
     const collapseBtn = document.getElementById('progress-collapse');
     const treeContainer = document.getElementById('tree-container');
     const jobTree = monitor.querySelector('.job-tree');

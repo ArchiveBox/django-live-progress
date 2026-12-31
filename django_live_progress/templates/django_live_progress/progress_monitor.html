@@ -3,7 +3,7 @@
 <div id="progress-monitor" class="{% if not progress_auto_expand %}collapsed{% endif %}{% block visibility %}{% endblock %}"
      data-progress-endpoint="{{ progress_endpoint|default:'/progress.json' }}"
      data-progress-scope="{{ progress_scope|default:'global' }}"
-     {% block attributes %}{% endblock %}data-auto-expand="{% if progress_auto_expand %}1{% else %}0{% endif %}">
+     {% if progress_hide_when_idle %}data-hide-when-idle {% endif %}{% block attributes %}{% endblock %}data-auto-expand="{% if progress_auto_expand %}1{% else %}0{% endif %}">
     <div class="header-bar">
         <div class="metric-strip">
             <div class="progress-summary">

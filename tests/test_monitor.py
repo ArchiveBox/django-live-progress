@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 @pytest.mark.django_db(transaction=True)
-def test_monitor_details_and_preferences(live_server, tmp_path):
+def test_monitor_details_and_preferences(live_server, tmp_path: Path):
     images = Path(os.environ.get("SCREENSHOT_DIR", tmp_path))
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -73,5 +73,13 @@ def test_monitor_details_and_preferences(live_server, tmp_path):
         expect(page.locator(".job-badge.done")).to_have_text("2/3")
         assert link.evaluate("el => el.isConnected")
         expect(page.locator(".step-badge.succeeded")).to_have_count(3)
+        # The queue was already visible in the initial HTML. It must still
+        # disappear when the last job finishes in the other operator's tab.
+        operator.get_by_role("button", name="Export German").click()
+        with page.expect_response(lambda response: "tree=0" in response.url) as poll:
+            page.locator("#progress-collapse").click()
+        assert poll.value.json()["tasks_queued"] == 0
+        expect(page.locator("#progress-monitor .header-bar")).to_be_hidden()
+        page.locator("body").screenshot(path=str(images / "idle.png"), animations="disabled")
         assert not errors
         browser.close()
