@@ -8,11 +8,11 @@
 
 ![Language pack export with one completed task, a ZIP download and two queued tasks](https://raw.githubusercontent.com/ArchiveBox/django-live-progress/main/docs/images/details.png)
 
-- **Reports** · Show which monthly statements are ready to download while the rest are still rendering.
-- **Data imports** · Show which files passed validation and which rows need attention.
-- **Browser tests** · Follow multiple live tabs, switch previews and inspect a saved screenshot.
-
-A normal Django view returns JSON. Keep your existing worker or task queue. The browser requests less data when the panel is collapsed and polls less often when the page is out of view.
+- **Follow a queue.** Show active and waiting tasks. Supply recent throughput to estimate how long the queue will take to clear.
+- **Find a slow step.** Expand a task to see elapsed times, failures, retries and skipped steps. A completed step can link straight to a report or ZIP file.
+- **Watch browser tasks.** Switch between live tab previews, refresh a frame and open the selected task.
+- **Monitor worker health.** Administrators can see CPU, memory and disk usage and find machines reporting high load, low disk space or stale statistics.
+- **Keep your existing queue.** A Django view returns JSON. A separate summary lets collapsed panels request counts alone, and hidden tabs poll less often.
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,10 @@ flowchart LR
    ```python
    from django.core.cache import cache
 
-   steps = [{"label": "Calculate totals", "status": "succeeded"}, {"label": "Generate PDF", "status": "started"}]
+   steps = [
+       {"label": "Calculate totals", "status": "succeeded", "elapsed": 2.4},
+       {"label": "Generate PDF", "status": "started"},
+   ]
    task = {"id": "july", "label": "July statement", "status": "started", "progress": 50, "steps": steps}
    job = {
        "id": "statements",
@@ -101,7 +104,11 @@ Include [the panel](https://github.com/ArchiveBox/django-live-progress/blob/main
 Set `progress_endpoint` to the URL of your Django view. The default is `/progress.json`.
 
 Your worker writes job and task totals. The browser polls the view, redraws changed jobs and remembers
-whether the user collapsed the panel. Set `progress_auto_expand=True` to start with details visible.
+whether the user collapsed the panel.
+
+- `progress_auto_expand=True` starts with details visible. `progress_hide_when_idle=True` hides the panel between jobs.
+- `started_at` on a running step starts a timer. Send `elapsed` in seconds when it finishes and `output_url` for its download.
+- For an administrator’s view, return `is_admin=True` and `metrics` with the measurements you want to display. [Process and machine metrics](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/metrics.py) include CPU and memory samples and per-machine health warnings.
 
 ### `LiveProgress(configure)`
 
@@ -113,7 +120,7 @@ and formatting functions. Return an object with a `renderJob(job, jobTabs)` meth
 ### `browser.html`
 
 The panel includes [the browser preview](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/templates/django_live_progress/browser.html)
-in its `browser` block. The selected task determines which preview is visible.
+in its `browser` block. Supply a [`screencasts` list](https://github.com/ArchiveBox/django-live-progress/blob/main/tests/urls.py#L89) with a stable task `id`, `job_id`, `title`, `url`, `preview_url` and `screencast_link`. The selected task determines which preview is visible.
 Override `actions` to replace the task link, or use `controls` when rendering with `agent=True`.
 
 ### `GET /progress.json`
@@ -131,17 +138,10 @@ your [Django view](https://github.com/ArchiveBox/django-live-progress/blob/main/
 
 [`from django_live_progress.frames import serve_frames`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/frames.py#L24)
 
-Run this coroutine on the worker for the lifetime of one job.
+When the web server and worker run on separate machines, the web server can request a preview from the worker through PostgreSQL. Run this coroutine on the worker for the lifetime of one job.
 
-When a viewer requests a preview, PostgreSQL forwards the request to this worker.
 Supply an async `read_frame(task_id, source)` function that returns the image bytes.
 Both arguments arrive as strings. The maximum image size is 512 KiB.
-
-```python
-async serve_frames(
-    job_id, read_frame, *, prefix='progress', salt='progress.screencast',
-)
-```
 
 ### `request_frame`
 
@@ -152,12 +152,6 @@ Call from an authorized preview view to fetch the current image from [`serve_fra
 Pass the job and task UUIDs and a source timestamp or filename. The view receives image bytes,
 or `None` if the worker has no frame ready or the request times out.
 
-```python
-request_frame(
-    job_id, task_id, source, *, prefix='progress', salt='progress.screencast',
-)
-```
-
 ### `progress_response`
 
 [`from django_live_progress.views import progress_response`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/views.py#L30)
@@ -167,10 +161,3 @@ Return this response from the view the progress panel polls. Check access before
 Your worker updates the database or cache as tasks finish. Supply `detail()` to read the latest job and task data,
 and optionally `summary(background=...)` for counts when the panel is collapsed or hidden. Both can return dictionaries.
 Set `audience` to share detailed replies for two seconds only among users with identical access.
-
-```python
-progress_response(
-    request, detail, *, summary=None, audience=None, scope=(),
-    cache_detail=True, started=None,
-)
-```
