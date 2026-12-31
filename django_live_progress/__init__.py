@@ -11,13 +11,7 @@ whether the user collapsed the panel. Set `progress_auto_expand=True` to start w
 The [browser script](django_live_progress/static/django_live_progress/live.js) starts automatically.
 To customize the cards, extend the panel, clear the `start` block and load your own deferred script
 in `scripts`. Call `LiveProgress` once in that script. Your callback receives the panel controls
-and formatting functions. Return an object with a `renderJob(job, jobTabs)` method to supply each card’s HTML.
-
-### `browser.html`
-
-The panel includes [the browser preview](django_live_progress/templates/django_live_progress/browser.html)
-in its `browser` block. The selected task determines which preview is visible.
-Override `actions` to replace the task link, or use `controls` when rendering with `agent=True`.
+and formatting functions. Return an object with a `renderJob(job)` method to supply each card’s HTML.
 
 ### `GET /progress.json`
 

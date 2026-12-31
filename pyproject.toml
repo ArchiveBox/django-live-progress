@@ -1,7 +1,7 @@
 [project]
 name = "django-live-progress"
 version = "0.1.0"
-description = "Monitor background jobs, tasks and live previews with Django"
+description = "Monitor background jobs and tasks with Django"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -9,7 +9,6 @@ license-files = ["LICENSE"]
 dependencies = [
     "django>=6.0",
     "psutil>=6",
-    "cryptography>=44",
 ]
 
 [project.urls]

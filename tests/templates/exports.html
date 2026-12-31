@@ -17,7 +17,7 @@
             <button type="submit">{% if pending %}Export {{ pending }}{% else %}Queue translations{% endif %}</button>
         </form>
     </header>
-    {% if review %}{% url "review" as progress_endpoint %}{% else %}{% url "progress" as progress_endpoint %}{% endif %}
+    {% url "progress" as progress_endpoint %}
     {% include "django_live_progress/progress_monitor.html" with progress_auto_expand=True progress_hide_when_idle=pending %}
 </body>
 </html>

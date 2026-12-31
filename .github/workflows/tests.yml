@@ -49,7 +49,7 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: postgres
           PGDATABASE: live_progress
-        run: uv run --no-sync --with dist/*.whl python -I -m pytest -xq tests/test_*.py tests/postgresql.py
+        run: uv run --no-sync --with dist/*.whl python -I -m pytest -xq tests/test_*.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: matrix.python == '3.14'
         with:

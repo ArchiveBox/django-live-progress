@@ -7,7 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from django.contrib import admin
 from django.core.cache import cache
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
@@ -49,7 +49,7 @@ def exports(request):
             tasks = [{"id": code, "label": get_language_info(code)["name"], "status": "queued"} for code in languages]
         cache.set("exports", tasks)
         return redirect("exports")
-    return render(request, "exports.html", {"pending": pending and pending["label"], "review": "review" in request.GET})
+    return render(request, "exports.html", {"pending": pending and pending["label"]})
 
 
 def download(request, code):
@@ -85,34 +85,7 @@ def progress(request):
     return progress_response(request, detail, summary=summary)
 
 
-def review(request):
-    def detail():
-        return {
-            "tasks_active": 0,
-            "tasks_queued": 0,
-            "active_jobs": [],
-            "screencasts": [
-                {
-                    "id": "translations",
-                    "job_id": "admin",
-                    "title": "Language packs",
-                    "url": request.build_absolute_uri(reverse("exports")),
-                    "preview_url": reverse("preview"),
-                    "screencast_link": reverse("exports"),
-                }
-            ],
-        }
-
-    return progress_response(request, detail)
-
-
-def preview(request):
-    return HttpResponse(cache.get("preview"), content_type="image/jpeg")
-
-
 urlpatterns = [
-    path("review.json", review, name="review"),
-    path("review.jpg", preview, name="preview"),
     path("", exports, name="exports"),
     path("language-packs/progress.json", progress, name="progress"),
     path("download/<str:code>/", download, name="download"),

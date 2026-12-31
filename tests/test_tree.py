@@ -9,7 +9,7 @@ from django_live_progress.tree import StepProgress, TaskWindow, job_window
 
 
 @pytest.mark.django_db
-def test_preview_both_ends_of_the_queue_and_expand_one_job():
+def test_show_both_ends_of_the_queue_and_expand_one_job():
     now = timezone.now()
     jobs = [
         Export.objects.create(label=language, created_at=now - timedelta(minutes=i))
@@ -30,13 +30,13 @@ def test_preview_both_ends_of_the_queue_and_expand_one_job():
             hidden_url=lambda status: f"?status={status}",
         )
 
-    rows, preview, hidden = window("")
+    rows, queued, hidden = window("")
     assert [row["id"] for row in rows] == [job.pk for job in jobs[:3]]
-    assert [row["id"] for row in preview] == [job.pk for job in jobs[3:5] + jobs[-5:]]
+    assert [row["id"] for row in queued] == [job.pk for job in jobs[3:5] + jobs[-5:]]
     assert hidden == [{"status": "queued", "count": 6, "url": "?status=queued"}]
     rows, selected, counts = window(str(jobs[4].pk))
     assert [row["label"] for row in rows if "label" in row] == [jobs[4].label]
-    assert selected == preview
+    assert selected == queued
     assert counts == hidden
     scope.filter(pk__in=[job.pk for job in jobs[10:]]).delete()
     assert window("").hidden == []
@@ -154,57 +154,6 @@ def test_process_steps_show_local_pid_and_keep_elapsed_time_after_exit():
     assert running["started_at"] == started.isoformat()
     assert "pid" not in done and done["elapsed"] == round((ended - started).total_seconds(), 1)
     assert list(steps.for_run("zip", ended)) == [done]
-
-
-def test_preview_priority_and_recent_images_are_independent_per_tab():
-    from django_live_progress.tree import Previews
-
-    started = timezone.now()
-    recent = started + timedelta(seconds=2)
-    previews = Previews(["stream", "frames"])
-    previews.record("es", "stream", started, "local", label="Open preview")
-    previews.record("es", "frames", recent, "local", label="Export")
-    previews.record("fr", "stream", recent, "local")
-    assert previews.running["es"].source == "stream"
-    assert previews.latest["es"][1] == "Export"
-    previews.image("es", started, "preview", lambda: "es.png")
-    previews.image("fr", started, "preview", lambda: "fr.png")
-    previews.image("it", recent, "preview", lambda: "it.png")
-    assert previews.ids == {"es", "fr", "it"}
-    assert previews.live_ids == {"fr"}
-    previews.loaded("fr", started)
-    assert "fr" not in previews.loaded_at
-    previews.loaded("fr", recent)
-    assert previews.loaded_at["fr"] == recent.timestamp()
-    assert previews.images["es"] == ("preview", "es.png")
-    assert previews.ids == {"es", "fr", "it"}
-
-
-@pytest.mark.django_db
-def test_collapsed_tabs_fetch_labels_from_authorized_tasks_only(django_assert_num_queries):
-    from django_live_progress.tree import Previews
-
-    job = Export.objects.create(label="Django admin", status="started")
-    visible = Translation.objects.create(export=job, language="es", status="started")
-    hidden = Translation.objects.create(export=job, language="fr", status="started")
-    authorized = Translation.objects.filter(language="es")
-    tasks = TaskWindow(
-        authorized,
-        job_ids=[str(job.pk)],
-        detailed_ids=[],
-        queued_fields=("language",),
-        hidden_url=lambda key, status: f"?export={key}&status={status}",
-        job_field="export_id",
-    )
-    displayed = tasks.display(("language",), active_ids=set())
-    assert displayed.ids == []
-    previews = Previews(["stream"])
-    for task in (visible, hidden):
-        previews.record(str(task.pk), "stream", timezone.now(), "local")
-    with django_assert_num_queries(1):
-        tabs = list(previews.tabs(displayed, authorized, fields=("language",)))
-    assert [(key, row["language"]) for key, row in tabs] == [(str(visible.pk), "es")]
-    assert displayed.ids == []
 
 
 @pytest.mark.django_db

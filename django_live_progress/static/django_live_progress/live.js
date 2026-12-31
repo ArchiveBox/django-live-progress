@@ -1,6 +1,6 @@
 window.LiveProgress = function(configure = () => ({})) {
     const monitor = document.getElementById('progress-monitor');
-    // Opening the files view can remove the panel before this deferred script runs.
+    // Opening another page can remove the panel before this deferred script runs.
     if (!monitor) return;
     // A server-rendered queue can start visible and become idle after a poll.
     // Dedicated task pages keep their controls even when no work remains.
@@ -9,7 +9,6 @@ window.LiveProgress = function(configure = () => ({})) {
     const treeContainer = document.getElementById('tree-container');
     const jobTree = monitor.querySelector('.job-tree');
     const idleMessage = document.getElementById('idle-message');
-    const screencastPanel = document.getElementById('screencast-panel');
     // Reuse the toolbar artwork without copying its interactive controls into each job.
     const cpuIcon = monitor.querySelector('#metric-cpu svg').innerHTML;
     const clockIcon = monitor.querySelector('#metric-io-delay svg').innerHTML;
@@ -21,7 +20,7 @@ window.LiveProgress = function(configure = () => ({})) {
     let latestMetrics = null;
     let latestStorage = null;
     let renderedMetricsSample = null;
-    // Hook and capture timings come from the server's clock. Measure elapsed
+    // Step and task timings come from the server's clock. Measure elapsed
     // time against it, not the browser's, which may run ahead or behind.
     let serverClockOffsetMs = 0;
     function serverNowMs() {
@@ -35,7 +34,6 @@ window.LiveProgress = function(configure = () => ({})) {
     function rememberCollapsed(collapsed) {
         try { localStorage.setItem(collapsedStorageKey, String(collapsed)); } catch (e) {}
     }
-    const taskMedia = new Map();
 
     function buildApiHeaders() {
         const headers = {'Content-Type': 'application/json', ...options.headers?.()};
@@ -61,73 +59,11 @@ window.LiveProgress = function(configure = () => ({})) {
     function escapeAttr(value) {
         return escapeHtml(value).replace(/`/g, '&#96;');
     }
-    function stableTaskMedia(task, tabButton, preview = !tabButton) {
-        // The progress endpoint can briefly omit media URLs while output
-        // rows settle. Keep displaying the last *loaded* image while probing
-        // new URLs offscreen: an output URL may 404 until its capture finishes.
-        const taskId = String(task.id || '');
-        const media = taskMedia.get(taskId) || {};
-        if (task.favicon_url && task.favicon_url !== media.favicon_url) {
-            media.favicon_url = task.favicon_url;
-            media.favicon_next_probe = 0;
-            media.favicon_retry_delay = 5000;
-        }
-        if (preview && task.preview_url) {
-            if (task.preview_url !== media.preview_url) {
-                media.preview_url = task.preview_url;
-                media.preview_next_probe = 0;
-                media.preview_retry_delay = 5000;
-            }
-            media.preview_link = task.preview_link || media.preview_link;
-        }
-        if (taskId) taskMedia.set(taskId, media);
-        probeTaskImage(media, 'favicon', tabButton);
-        // Tabs and compact rows only need icons. Leave screenshot loading to the open view.
-        if (preview) probeTaskImage(media, 'preview');
-        return media;
-    }
-    function probeTaskImage(media, kind, tabButton) {
-        const url = media[`${kind}_url`];
-        if (!url || media[`${kind}_ready_url`] === url || media[`${kind}_probing`] === url || Date.now() < (media[`${kind}_next_probe`] || 0)) return;
-        media[`${kind}_probing`] = url;
-        const probe = new Image();
-        probe.onload = function() {
-            if (media[`${kind}_url`] !== url) return;
-            media[`${kind}_ready_url`] = url;
-            media[`${kind}_ready_src`] = probe.src;
-            media[`${kind}_probing`] = '';
-            media[`${kind}_retry_delay`] = 5000;
-            if (tabButton?.isConnected) {
-                probe.alt = '';
-                tabButton.firstChild.replaceWith(probe);
-                const mirror = jobTree.querySelector(`.job-tabs [data-target-id="${tabButton.dataset.targetId}"] .tab`);
-                if (mirror) mirror.firstChild.replaceWith(probe.cloneNode());
-            }
-        };
-        probe.onerror = function() {
-            if (media[`${kind}_url`] !== url) return;
-            media[`${kind}_probing`] = '';
-            // A host with no earlier capture has nothing to retry. The
-            // task's own URL resets the probe as soon as it arrives.
-            if (kind === 'favicon' && options.staticIcon?.(probeUrl)) {
-                media.favicon_next_probe = Infinity;
-                return;
-            }
-            const delay = media[`${kind}_retry_delay`] || 5000;
-            media[`${kind}_next_probe`] = Date.now() + delay;
-            media[`${kind}_retry_delay`] = Math.min(delay * 2, 30000);
-        };
-        // A previous 404 may be cached. Bust only the background probe URL;
-        // the visible card keeps its loaded image or fixed-size placeholder.
-        const probeUrl = new URL(url, window.location.href);
-        if (!options.staticIcon?.(probeUrl)) probeUrl.searchParams.set('progress_retry', String(Date.now()));
-        probe.src = probeUrl.href;
-    }
     function sameProgressNode(current, next) {
         if (current.nodeType !== next.nodeType) return false;
         if (current.nodeType !== Node.ELEMENT_NODE) return true;
         if (current.tagName !== next.tagName) return false;
-        for (const key of ['jobId', 'taskId', 'targetId', 'hookKey', 'stableMedia']) {
+        for (const key of ['jobId', 'taskId', 'targetId', 'stepKey', 'stableMedia']) {
             if ((current.dataset[key] || next.dataset[key]) && current.dataset[key] !== next.dataset[key]) return false;
         }
         // SVG icons expose className as an SVGAnimatedString. classList
@@ -140,14 +76,7 @@ window.LiveProgress = function(configure = () => ({})) {
             return;
         }
         if (current.nodeType !== Node.ELEMENT_NODE) return;
-        // Never detach a loaded image on a poll. Its URL only changes when the
-        // progress API reports a new output; keep a successful fallback too.
-        if (current.dataset.stableMedia && current.dataset.mediaUrl === next.dataset.mediaUrl) {
-            if (current.tagName === 'A' && current.getAttribute('href') !== next.getAttribute('href')) {
-                current.setAttribute('href', next.getAttribute('href'));
-            }
-            return;
-        }
+        if (options.preserveNode?.(current, next)) return;
         for (const attr of Array.from(current.attributes)) {
             if (!next.hasAttribute(attr.name)) current.removeAttribute(attr.name);
         }
@@ -173,7 +102,7 @@ window.LiveProgress = function(configure = () => ({})) {
                 const hasLaterMatch = (!neededLater || separator)
                     && Array.from(current.childNodes).slice(position + 1).some(node => sameProgressNode(node, nextChild));
                 if (neededLater && !hasLaterMatch) {
-                    // A new optional node (such as a favicon) precedes the old
+                    // A new optional node (such as an icon) precedes the old
                     // one. Insert it without detaching the old loaded image.
                     current.insertBefore(nextChild, child);
                 } else if (hasLaterMatch) {
@@ -194,34 +123,6 @@ window.LiveProgress = function(configure = () => ({})) {
         template.innerHTML = html;
         reconcileProgressChildren(jobTree, template.content);
     }
-    window.failedProgressImage = function(img) {
-        const taskId = img.closest('.task-item')?.dataset.taskId;
-        const media = taskMedia.get(taskId);
-        if (media) {
-            for (const kind of ['favicon', 'preview']) {
-                if (media[`${kind}_ready_src`] === img.src) {
-                    media[`${kind}_ready_url`] = '';
-                    media[`${kind}_ready_src`] = '';
-                    media[`${kind}_next_probe`] = 0;
-                }
-            }
-        }
-        const preview = img.closest('.task-preview');
-        if (preview) {
-            preview.classList.add('placeholder');
-            preview.innerHTML = '<span>▤</span>';
-        } else img.remove();
-    };
-    function formatUrl(url) {
-        if (!url) return '(no URL)';
-        try {
-            const u = new URL(url);
-            return u.hostname.replace(/^www\./i, '') + (u.pathname === '/' ? '' : u.pathname);
-        } catch {
-            return String(url).substring(0, 50) + (String(url).length > 50 ? '...' : '');
-        }
-    }
-
     function formatDuration(seconds) {
         seconds = Math.max(0, Math.floor(seconds || 0));
         const hours = Math.floor(seconds / 3600);
@@ -248,7 +149,7 @@ window.LiveProgress = function(configure = () => ({})) {
     }
 
     function renderStatusBadge(status = 'unknown') {
-        // The progress bar already indicates a running capture.
+        // The progress bar already indicates a running task.
         if (status === 'started') return '';
         return `<span class="status-badge ${escapeAttr(status)}">${escapeHtml(status)}</span>`;
     }
@@ -272,63 +173,63 @@ window.LiveProgress = function(configure = () => ({})) {
         return `<span class="duration-badge" data-started-at="${escapeAttr(startedAt)}" title="Duration">${escapeHtml(text)}</span>`;
     }
 
-    // Hooks run from under a second to many minutes. A log scale keeps both
+    // Steps run from under a second to many minutes. A log scale keeps both
     // ends distinguishable; anything past five minutes simply hits the cap.
-    const hookScaleMaxSeconds = 300;
-    function hookWidthScale(seconds) {
-        return Math.min(1, Math.log1p(Math.max(0, seconds)) / Math.log1p(hookScaleMaxSeconds));
+    const stepScaleMaxSeconds = 300;
+    function stepWidthScale(seconds) {
+        return Math.min(1, Math.log1p(Math.max(0, seconds)) / Math.log1p(stepScaleMaxSeconds));
     }
 
     // Keep each step in the same cell as its process finishes and its
     // output arrives, even when several tasks have steps with the same name.
-    function hookKeyFor(scopeId, step) {
+    function stepKeyFor(scopeId, step) {
         return `${scopeId}|${step.name || ''}|${step.label || step.order || ''}`;
     }
 
-    // A hook's duration only ever grows. Running hooks are extrapolated between
+    // A step's duration only ever grows. Running steps are extrapolated between
     // polls, so a finish is seen up to a poll late and its recorded span is a
     // little shorter than what was already shown: keep the longest shown.
-    const hookSeconds = new Map();
-    function shownHookSeconds(hookKey, seconds) {
-        const shown = Math.max(hookSeconds.get(hookKey) || 0, seconds);
-        hookSeconds.set(hookKey, shown);
+    const stepSeconds = new Map();
+    function shownStepSeconds(stepKey, seconds) {
+        const shown = Math.max(stepSeconds.get(stepKey) || 0, seconds);
+        stepSeconds.set(stepKey, shown);
         return shown;
     }
 
-    // Badges keep the slot they first appeared in: unseen hooks are appended in
+    // Badges keep the slot they first appeared in: unseen steps are appended in
     // execution order, never inserted.
-    const hookOrder = new Map();
-    let nextHookOrder = 0;
-    function orderedHooks(scopeId, steps) {
-        const keyed = steps.map((step) => ({step, key: hookKeyFor(scopeId, step)}));
-        keyed.filter(({key}) => !hookOrder.has(key))
+    const stepOrder = new Map();
+    let nextStepOrder = 0;
+    function orderedSteps(scopeId, steps) {
+        const keyed = steps.map((step) => ({step, key: stepKeyFor(scopeId, step)}));
+        keyed.filter(({key}) => !stepOrder.has(key))
             .sort((a, b) => (a.step.order || a.step.name || '').localeCompare(b.step.order || b.step.name || ''))
-            .forEach(({key}) => hookOrder.set(key, nextHookOrder++));
-        return keyed.sort((a, b) => hookOrder.get(a.key) - hookOrder.get(b.key));
+            .forEach(({key}) => stepOrder.set(key, nextStepOrder++));
+        return keyed.sort((a, b) => stepOrder.get(a.key) - stepOrder.get(b.key));
     }
 
-    function pruneHookState() {
-        const scopes = new Set(Array.from(jobTree.querySelectorAll('.step-list[data-hook-scope]'), (list) => list.dataset.hookScope));
-        for (const state of [hookSeconds, hookOrder]) {
-            for (const hookKey of state.keys()) {
-                if (!scopes.has(hookKey.split('|')[0])) state.delete(hookKey);
+    function pruneStepState() {
+        const scopes = new Set(Array.from(jobTree.querySelectorAll('.step-list[data-step-scope]'), (list) => list.dataset.stepScope));
+        for (const state of [stepSeconds, stepOrder]) {
+            for (const stepKey of state.keys()) {
+                if (!scopes.has(stepKey.split('|')[0])) state.delete(stepKey);
             }
         }
     }
 
-    function hookSecondsText(seconds) {
-        // formatDuration floors to whole seconds; most hooks finish in less.
+    function stepSecondsText(seconds) {
+        // formatDuration floors to whole seconds; most steps finish in less.
         return seconds < 10 ? `${Math.max(0, seconds).toFixed(1)}s` : formatDuration(seconds);
     }
 
     // While running, count whole seconds so the tick reads steadily.
-    function hookCellTime(seconds, running) {
-        return running && seconds < 10 ? `${Math.floor(seconds)}s` : hookSecondsText(seconds);
+    function stepCellTime(seconds, running) {
+        return running && seconds < 10 ? `${Math.floor(seconds)}s` : stepSecondsText(seconds);
     }
 
-    function hookTimingTitle(baseTitle, seconds, running, timeout) {
-        if (running) return `${baseTitle}\nrunning ${hookSecondsText(seconds)}${timeout ? ` of ${timeout}s timeout` : ''}`;
-        return `${baseTitle}\ntook ${hookSecondsText(seconds)}`;
+    function stepTimingTitle(baseTitle, seconds, running, timeout) {
+        if (running) return `${baseTitle}\nrunning ${stepSecondsText(seconds)}${timeout ? ` of ${timeout}s timeout` : ''}`;
+        return `${baseTitle}\ntook ${stepSecondsText(seconds)}`;
     }
 
     function updateDurationBadges() {
@@ -340,278 +241,27 @@ window.LiveProgress = function(configure = () => ({})) {
             const text = durationText(badge.dataset.startedAt);
             if (text) badge.textContent = text;
         });
-        // Running hooks grow every tick from their start time, between polls.
+        // Running steps grow every tick from their start time, between polls.
         document.querySelectorAll('#progress-monitor .step-badge[data-started-at]').forEach((badge) => {
             const startedMs = Date.parse(badge.dataset.startedAt);
             if (!Number.isFinite(startedMs)) return;
-            const seconds = shownHookSeconds(badge.dataset.hookKey, (serverNowMs() - startedMs) / 1000);
-            badge.style.setProperty('--hook-scale', hookWidthScale(seconds).toFixed(3));
+            const seconds = shownStepSeconds(badge.dataset.stepKey, (serverNowMs() - startedMs) / 1000);
+            badge.style.setProperty('--step-scale', stepWidthScale(seconds).toFixed(3));
             const time = badge.querySelector('.badge-time');
-            if (time) time.textContent = hookCellTime(seconds, true);
-            badge.title = hookTimingTitle(badge.dataset.hookTitle || '', seconds, true, Number(badge.dataset.timeout) || 0);
+            if (time) time.textContent = stepCellTime(seconds, true);
+            badge.title = stepTimingTitle(badge.dataset.stepTitle || '', seconds, true, Number(badge.dataset.timeout) || 0);
         });
     }
 
-    const tabs = screencastPanel.querySelector('.tabs');
-    const picker = screencastPanel.querySelector('.open-preview select');
-    const refreshFrame = screencastPanel.querySelector('.refresh-frame');
-    const pauseTask = screencastPanel.querySelector('.pause-task');
-    const pausingTasks = new Set();
-    let openTabs = [];
-    const omnibox = screencastPanel.querySelector('.omnibox');
-    const viewport = screencastPanel.querySelector('.viewport');
-    const placeholder = viewport.querySelector('.screencast-placeholder');
-    const placeholderTitle = placeholder.querySelector('.screencast-placeholder-title');
     let latestTree;
     let expandedJob = 'auto';
     let settingsJob = '';
-    let selectedTab;
-    let pinnedTab;
-    let frameKey = '';
-    let pendingFrame;
-    let followUntil = 0;
-    let lastTriedTab;
-    const followedLoads = new Map();
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-
-    function useScreenshots() {
-        // Prefer saved screenshots on busy workers as soon as available.
-        const rate = latestMetrics?.throughput?.successful;
-        return rate == null || rate >= 3600 / 30;
-    }
-
-    function canFollowTabs() {
-        return !pinnedTab && (!expandedJob || expandedJob === 'auto') && !reducedMotion.matches
-            && !screencastPanel.matches(':hover, :focus-within');
-    }
-
-    function showPlaceholder(title, finished = false) {
-        viewport.querySelector('img')?.remove();
-        placeholder.hidden = false;
-        placeholder.classList.toggle('finished', Boolean(finished));
-        placeholderTitle.textContent = title;
-    }
-
-    // An attached browser target can send valid JPEGs of its initial background
-    // (light or dark) for the whole network wait. Conversely a page can paint
-    // long before its load event. Check the first decoded surface only.
-    function hasPaint(image) {
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 64;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(image, 0, 0, 64, 64);
-        const pixels = ctx.getImageData(0, 0, 64, 64).data;
-        // Canvas readback can vary by a few low bits even on a solid surface.
-        return pixels.some((value, i) => Math.abs(value - pixels[i % 4]) > 4);
-    }
-
-    async function loadScreencastFrame(tab = selectedTab, refresh = false) {
-        if (!selectedTab || pendingFrame || !detailsVisible() || !frameOnScreen || !monitor.isConnected) return;
-        // An open tab may spend its first seconds on about:blank. A busy
-        // worker still needs fresh frames until a screenshot replaces it.
-        const current = viewport.querySelector('img');
-        if (!refresh && tab.preview_url && current?.dataset.previewUrl === tab.preview_url) return;
-        const needsPaint = !placeholder.hidden || Boolean(current?.dataset.cover);
-        const first = needsPaint && !refresh && !pinnedTab;
-        const candidates = [tab];
-        if (first) {
-            candidates.push(...openTabs.filter(other => other.id !== tab.id &&
-                (!expandedJob || expandedJob === 'auto' || other.job_id === tab.job_id)));
-            // Give navigating tabs a chance before probing page covers.
-            candidates.sort((a, b) => Number(Boolean(a.cover_url)) - Number(Boolean(b.cover_url)));
-        }
-        // Decode one at a time and stop on first paint. A tab click or a new
-        // capture invalidates the outstanding request, even after A → B → A.
-        for (const candidate of candidates) {
-            // The first frames are often identical blank JPEGs for every
-            // tab. Try the worker's early cover once per attempt, then keep
-            // sampling the selected tab until the actual page paints.
-            const media = taskMedia.get(candidate.id);
-            const cover = !refresh && !placeholder.hidden && candidate.cover_url && media?.cover !== candidate.cover_url;
-            if (cover && media) media.cover = candidate.cover_url;
-            if (!cover && candidate.cover_url && candidate.id !== selectedTab.id) continue;
-            const source = cover ? candidate.cover_url : candidate.preview_url || candidate.screencast_url;
-            if (!source) continue;
-            const url = new URL(source, location.href);
-            if (!cover && (!candidate.preview_url || refresh)) url.searchParams.set('v', Date.now());
-            const image = new Image();
-            pendingFrame = image;
-            if (candidate.preview_url) image.dataset.previewUrl = candidate.preview_url;
-            image.fetchPriority = 'high';
-            if (cover) image.dataset.cover = 'true';
-            image.alt = cover ? 'Page cover' : candidate.preview_url ? 'Saved screenshot' : 'Live view of the selected server tab';
-            image.src = url.href;
-            const decoded = await image.decode().then(() => true, () => false);
-            if (pendingFrame !== image) return;
-            pendingFrame = null;
-            if (!detailsVisible() || !frameOnScreen || !monitor.isConnected) return;
-            if (!decoded) continue;
-            if ((needsPaint || candidate.id !== selectedTab.id) && candidate.screencast_url &&
-                url.origin === location.origin && !hasPaint(image)) continue;
-            if (candidate.id !== selectedTab.id) {
-                if (pinnedTab || (!first && !canFollowTabs())) return;
-                if (!openTabs.some(item => item.id === candidate.id && item.loaded_at === candidate.loaded_at)) continue;
-                updateScreencastPanel(latestTree, candidate.id, true);
-            }
-            const previous = viewport.querySelector('img');
-            if (previous) previous.replaceWith(image);
-            else viewport.append(image);
-            placeholder.hidden = true;
-            if (candidate.loaded_at) followedLoads.set(candidate.id, candidate.loaded_at);
-            paintLivePreview(image);
-            return;
-        }
-        if (!placeholder.hidden) placeholderTitle.textContent = tab.preview_url ? 'Waiting for screenshot'
-            : tab.hook ? `Running ${tab.hook}…` : 'Loading page…';
-    }
-
-    // Reuse the already decoded frame while waiting for a saved preview.
-    // A second image URL here would double the selected tab's frame traffic.
-    function paintLivePreview(image) {
-        if (!image || !selectedTab) return;
-        const preview = jobTree.querySelector(`[data-task-id="${selectedTab.id}"] .task-preview.placeholder`);
-        if (!preview) return;
-        let canvas = preview.querySelector('canvas');
-        if (!canvas) {
-            canvas = document.createElement('canvas');
-            canvas.width = 168;
-            canvas.height = 104;
-            preview.replaceChildren(canvas);
-        }
-        const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
-        const width = image.naturalWidth * scale;
-        canvas.getContext('2d').drawImage(image, (canvas.width - width) / 2, 0, width, image.naturalHeight * scale);
-    }
-
-    function updateScreencastPanel(data, preferredId, decoded = false) {
-        const previews = data.screencasts || [];
-        const previous = selectedTab;
-        const hasWork = options.showBrowser?.(data) ?? previews.length;
-        screencastPanel.classList.toggle('visible', Boolean(hasWork));
-        tabs.parentElement.hidden = !previews.length;
-        // Reconcile by task ID, not URL, PID or tab position. Different
-        // machines can be visiting the same address in different sessions.
-        const buttons = new Map(Array.from(tabs.querySelectorAll('.tab'), button => [button.dataset.targetId, button]));
-        openTabs = [];
-        for (const tab of previews) {
-            let button = buttons.get(tab.id);
-            if (!button) {
-                const group = screencastPanel.querySelector('.preview-tab-template').content.firstElementChild.cloneNode(true);
-                button = group.querySelector('.tab');
-                button.dataset.targetId = tab.id;
-                tabs.append(group);
-                picker.add(new Option('', tab.id));
-            }
-            buttons.delete(tab.id);
-            // A collapsed job has no card to load its saved icon.
-            // Share one probe with the card when the viewer expands it.
-            const favicon = stableTaskMedia(tab, button).favicon_ready_src;
-            if (favicon && button.firstChild.src !== favicon) {
-                const icon = new Image(14, 14);
-                icon.alt = '';
-                icon.src = favicon;
-                button.firstChild.replaceWith(icon);
-            }
-            // Collapsed rows skip the preview cache. Keep an early title we
-            // already received while this tab's job was expanded.
-            const title = tab.title === tab.url ? '' : tab.title;
-            const label = (title || button.lastChild.textContent || formatUrl(tab.url)).replace(/^www\./i, '');
-            if (button.lastChild.textContent !== label) {
-                button.lastChild.textContent = label;
-                button.nextElementSibling.setAttribute('aria-label', 'Hide preview for ' + label);
-                picker.querySelector(`option[value="${tab.id}"]`).textContent = label;
-            }
-            button.title = tab.tooltip || tab.url;
-            if (tab.id === preferredId) button.parentElement.hidden = false;
-            if (!button.parentElement.hidden) openTabs.push(tab);
-        }
-        for (const button of buttons.values()) {
-            followedLoads.delete(button.dataset.targetId);
-            picker.querySelector(`option[value="${button.dataset.targetId}"]`).remove();
-            button.parentElement.remove();
-        }
-        // A browser attaches to about:blank before navigation. An open tab
-        // alone says nothing about which page has actually loaded.
-        const inJob = openTabs.filter(tab => tab.job_id === expandedJob);
-        const candidates = inJob.length ? inJob : openTabs;
-        const ready = candidates.reduce((latest, tab) => (tab.loaded_at || 0) > (latest?.loaded_at || 0) ? tab : latest, null);
-        const previousTab = candidates.find(tab => tab.id === previous?.id);
-        if (!openTabs.some(tab => tab.id === pinnedTab)) pinnedTab = null;
-        selectedTab = openTabs.find(tab => tab.id === (preferredId || pinnedTab))
-            || (placeholder.hidden && previousTab) || ready || previousTab || candidates[0];
-        refreshFrame.disabled = !(selectedTab?.screencast_url || selectedTab?.preview_url);
-        // Saved previews can outlive the capture, even while another tab is still running.
-        if (pauseTask) pauseTask.disabled = !selectedTab?.action_url || !data.is_admin || selectedTab?.status !== 'started' || pausingTasks.has(selectedTab.id);
-        for (const button of tabs.querySelectorAll('.tab')) {
-            const active = button.dataset.targetId === selectedTab?.id;
-            button.setAttribute('aria-selected', String(active));
-            button.tabIndex = active ? 0 : -1;
-        }
-        if (selectedTab && selectedTab.id !== previous?.id) {
-            const active = tabs.querySelector('[aria-selected=true]').parentElement;
-            tabs.scrollLeft = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
-            // The preview can advance between polls. Mirror its selection
-            // without rebuilding the task cards or resetting scrolling.
-            for (const tab of jobTree.querySelectorAll('.job-tabs .tab')) {
-                tab.setAttribute('aria-selected', String(tab.parentNode.dataset.targetId === selectedTab.id));
-            }
-        }
-        // The cache buster changes every poll. Only switching the capture
-        // attempt should clear the decoded image and cancel an in-flight load.
-        const sourceKey = selectedTab?.screencast_url
-            ? new URL(selectedTab.screencast_url, location.href).searchParams.get('after') : selectedTab?.preview_url;
-        const nextKey = selectedTab ? selectedTab.id + ':' + sourceKey : '';
-        if (nextKey !== frameKey) {
-            frameKey = nextKey;
-            followUntil = performance.now() + 3000;
-            lastTriedTab = selectedTab?.id;
-            if (!decoded) {
-                pendingFrame?.removeAttribute('src');
-                pendingFrame = null;
-                // Keep the last live frame under the same URL while its saved
-                // screenshot is being transferred from the capture worker.
-                if (!selectedTab?.preview_url || selectedTab.id !== previous?.id) {
-                    showPlaceholder(selectedTab && !selectedTab.screencast_url ? 'Waiting for screenshot' : 'Connecting…');
-                }
-                if (selectedTab) loadScreencastFrame();
-            }
-        } else if (selectedTab && !selectedTab.preview_url) {
-            // Don't wait for the next frame timer when another worker starts
-            // painting while the selected tab is still preparing.
-            const painting = candidates.find(tab => !tab.cover_url);
-            if (painting && !pinnedTab && (!placeholder.hidden || viewport.querySelector('img[data-cover]'))) {
-                loadScreencastFrame(painting);
-            } else if ((selectedTab.loaded_at && !previous?.loaded_at) || (previous?.cover_url && !selectedTab.cover_url)) {
-                loadScreencastFrame();
-            }
-        }
-        if (!hasWork) return;
-        if (selectedTab) {
-            viewport.href = selectedTab.screencast_link;
-            viewport.title = selectedTab.link_title || 'Open active task';
-            omnibox.textContent = selectedTab.url;
-            omnibox.href = selectedTab.admin_url || viewport.href;
-            omnibox.title = selectedTab.url;
-            return;
-        }
-        const target = previews.length ? {title: 'Open a live tab with +'} : options.placeholder?.(data);
-        const url = target?.url;
-        if (url) viewport.href = omnibox.href = url;
-        else {
-            viewport.removeAttribute('href');
-            omnibox.removeAttribute('href');
-        }
-        viewport.title = omnibox.title = target?.linkTitle || '';
-        omnibox.textContent = target?.label || 'Waiting for browser';
-        showPlaceholder(target?.title || 'Waiting for browser', target?.finished);
-    }
-
-    function selectJob(id, tabId, fromTree = false) {
-        if (focusTask !== tabId) focusTask = '';
-        pinnedTab = tabId;
+    function selectJob(id, taskId, fromTree = false, focus = false) {
+        if (focus) expandedTask = focusTask = taskId;
+        else if (focusTask !== taskId) focusTask = '';
         const changed = id !== expandedJob;
         expandedJob = id;
-        updateScreencastPanel(latestTree, tabId);
+        options.onSelect?.(latestTree, taskId);
         if (changed) {
             settingsJob = '';
             expandedTaskBucket = '';
@@ -619,71 +269,23 @@ window.LiveProgress = function(configure = () => ({})) {
         }
         if (changed || fromTree) renderTree(latestTree);
         if (changed) fetchProgress();
-        // Keep the clicked row in place. Only the browser needs to scroll
-        // the tree to a different job when selection starts on the right.
-        if (tabId && !fromTree) {
+        // Keep the clicked row in place when selection starts inside the tree.
+        if (taskId && !fromTree) {
             const card = jobTree.querySelector('[data-job-id="' + id + '"]');
             if (card) treeContainer.scrollTop += card.getBoundingClientRect().top - treeContainer.getBoundingClientRect().top;
         }
     }
 
-    // Pin the request to the displayed task. The viewer can switch tabs
-    // while the PATCH is in flight, including between two visits to the same URL.
-    pauseTask?.addEventListener('click', () => {
-        if (pauseTask.disabled || !selectedTab) return;
-        const id = selectedTab.id;
-        pausingTasks.add(id);
-        pauseTask.disabled = true;
-        patchProgressItem(selectedTab.action_url, 'pause', null, pauseTask.title)
-            .finally(() => pausingTasks.delete(id));
-    });
-
-    // These controls only change the viewer. The capture worker owns the
-    // real browser session, including its current page and navigation history.
-    picker.addEventListener('change', () => {
-        const tab = latestTree.screencasts?.find(item => item.id === picker.value);
-        picker.selectedIndex = 0;
-        if (tab) selectJob(tab.job_id, tab.id);
-    });
-    refreshFrame.addEventListener('click', () => loadScreencastFrame(selectedTab, true));
-    tabs.addEventListener('click', event => {
-        const close = event.target.closest('.close-preview');
-        if (close) {
-            close.parentElement.hidden = true;
-            if (close.previousElementSibling.dataset.targetId === selectedTab?.id) {
-                const index = openTabs.indexOf(selectedTab);
-                const adjacent = openTabs[index + 1] || openTabs[index - 1];
-                selectJob(adjacent?.job_id || '', adjacent?.id);
-            } else updateScreencastPanel(latestTree);
-            return;
-        }
-        const button = event.target.closest('[role=tab]');
-        if (!button) return;
-        const tab = latestTree.screencasts.find(item => item.id === button.dataset.targetId);
-        if (tab) selectJob(tab.job_id, tab.id);
-    });
-    tabs.addEventListener('keydown', event => {
-        const visible = Array.from(tabs.querySelectorAll('.preview-tab:not([hidden]) .tab'));
-        const index = visible.indexOf(event.target);
-        if (index < 0) return;
-        const count = visible.length;
-        const next = {ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1}[event.key];
-        if (next == null) return;
-        event.preventDefault();
-        visible[next].focus({preventScroll: true});
-        visible[next].click();
-    });
-
-    function renderStep(step, hookKey) {
+    function renderStep(step, stepKey) {
         const status = step.status || 'queued';
         const background = step.background;
-        // A running hook's icon is a CSS spinner; every glyph fits one fixed slot.
+        // A running step's icon is a CSS spinner; every glyph fits one fixed slot.
         const icon = status === 'started' ? '' :
                     status === 'succeeded' ? '✓' :
                     status === 'failed' ? '✕' :
                     status === 'backoff' ? '↻' :
                     status === 'skipped' ? '–' :
-                    status === 'noresults' ? '∅' : options.stepIcon?.(step) || escapeHtml(step.icon || '•');
+                    options.stepIcon?.(step) || escapeHtml(step.icon || '•');
         const href = step.output_url || step.admin_url || '';
         const hrefAttr = href ? ` href="${escapeAttr(href)}"` : '';
         const baseTitle = step.title || step.label || step.name || '';
@@ -691,18 +293,18 @@ window.LiveProgress = function(configure = () => ({})) {
         const running = Number.isFinite(startedMs);
         const rawSeconds = running ? (serverNowMs() - startedMs) / 1000 : step.elapsed;
         const timed = typeof rawSeconds === 'number';
-        const seconds = timed ? shownHookSeconds(hookKey, rawSeconds) : null;
-        const title = timed ? hookTimingTitle(baseTitle, seconds, running, step.timeout) : baseTitle;
-        const timingAttrs = (timed ? ` style="--hook-scale: ${hookWidthScale(seconds).toFixed(3)};"` : '')
-            + (running ? ` data-started-at="${escapeAttr(step.started_at)}" data-hook-title="${escapeAttr(baseTitle)}" data-timeout="${escapeAttr(step.timeout || '')}"` : '');
+        const seconds = timed ? shownStepSeconds(stepKey, rawSeconds) : null;
+        const title = timed ? stepTimingTitle(baseTitle, seconds, running, step.timeout) : baseTitle;
+        const timingAttrs = (timed ? ` style="--step-scale: ${stepWidthScale(seconds).toFixed(3)};"` : '')
+            + (running ? ` data-started-at="${escapeAttr(step.started_at)}" data-step-title="${escapeAttr(baseTitle)}" data-timeout="${escapeAttr(step.timeout || '')}"` : '');
 
-        // Always an <a> (a plain one without href) so a hook's node is never
+        // Always an <a> (a plain one without href) so a step's node is never
         // swapped for another element when its output link appears.
-        return `<a class="step-badge ${options.stepClass || ''} ${escapeAttr(status)}${step.dependent ? ' dependent' : ''}${background ? ' bg' : ''}" data-hook-key="${escapeAttr(hookKey)}"${hrefAttr} title="${escapeAttr(title)}"${timingAttrs}><span class="badge-icon">${icon}</span><span class="badge-label">${escapeHtml(step.label || step.name || 'unknown')}</span><span class="badge-time">${timed ? hookCellTime(seconds, running) : ''}</span><span class="badge-bar"></span></a>`;
+        return `<a class="step-badge ${options.stepClass || ''} ${escapeAttr(status)}${step.dependent ? ' dependent' : ''}${background ? ' bg' : ''}" data-step-key="${escapeAttr(stepKey)}"${hrefAttr} title="${escapeAttr(title)}"${timingAttrs}><span class="badge-icon">${icon}</span><span class="badge-label">${escapeHtml(step.label || step.name || 'unknown')}</span><span class="badge-time">${timed ? stepCellTime(seconds, running) : ''}</span><span class="badge-bar"></span></a>`;
     }
 
     function renderStepList(scopeId, steps) {
-        return `<div class="step-list ${options.stepListClass || ''}" data-hook-scope="${escapeAttr(scopeId)}">${orderedHooks(scopeId, steps).map(({step, key}) => renderStep(step, key)).join('')}</div>`;
+        return `<div class="step-list ${options.stepListClass || ''}" data-step-scope="${escapeAttr(scopeId)}">${orderedSteps(scopeId, steps).map(({step, key}) => renderStep(step, key)).join('')}</div>`;
     }
 
     let expandedTask = '';
@@ -799,7 +401,7 @@ window.LiveProgress = function(configure = () => ({})) {
         const badge = event.target.closest('.metric-badge');
         if (!badge) return;
         if ((event.pointerType || pointerType) === 'touch') {
-            // The node count and collection size share a border but have
+            // The node count and storage usage share a border but have
             // independent tooltips. Include the padding around their icons.
             const metric = event.target.closest('#metric-nodes, #metric-size')
                 || badge.querySelector(':scope > span[tabindex]:not([hidden])') || badge;
@@ -884,7 +486,7 @@ window.LiveProgress = function(configure = () => ({})) {
         const stale = !metrics || age(metrics.sampled_at) > 180;
         const system = metrics?.system || {};
         const systemStale = !system.sampled_at || age(system.sampled_at) > 180;
-        // Captures can stop or resume between minute-long throughput samples.
+        // Tasks can stop or resume between minute-long throughput samples.
         const idle = data.tasks_active === 0;
         const sample = [metrics?.sampled_at, system.sampled_at, data.storage?.sampled_at, stale, systemStale, idle].join(':');
         // Samples change about once a minute. Keep their DOM and formatting
@@ -970,7 +572,6 @@ window.LiveProgress = function(configure = () => ({})) {
         resource('io-delay', slow && 'warning', `I/O ${io?.mean_io_ms}ms`, detail);
     }
 
-    // The tab controls also re-render the tree outside updateProgress.
     function hasActivity(data) {
         return data.active_jobs?.length || data.jobs_queued || data.jobs_active ||
             data.tasks_queued || data.tasks_active || data.steps_queued || data.steps_active;
@@ -1055,7 +656,7 @@ window.LiveProgress = function(configure = () => ({})) {
         // Collapsed polls omit the tree (tree=0); keep the hidden DOM as-is.
         if (!data.active_jobs || !detailsVisible()) return;
 
-        // Rank running hooks first on entry. Subsequent hook starts and
+        // Rank running steps first on entry. Subsequent step starts and
         // exits must not move a surviving card out from under the pointer.
         const positions = new Map((latestTree?.active_jobs || []).flatMap(c => c.active_tasks || [])
             .map((row, index) => [row.id || row[0], index]));
@@ -1073,19 +674,13 @@ window.LiveProgress = function(configure = () => ({})) {
             }
         }
         latestTree = data;
-        // Keep the icon even when the selected tab's job is collapsed.
-        const visibleIds = new Set(data.active_jobs.flatMap(job => (job.active_tasks || []).map(task => task.id || task[0])));
-        for (const tab of data.screencasts || []) visibleIds.add(tab.id);
-        for (const id of taskMedia.keys()) {
-            if (!visibleIds.has(id)) taskMedia.delete(id);
-        }
         if (expandedJob && !data.active_jobs.some(job => job.id === expandedJob)) expandedJob = 'auto';
-        updateScreencastPanel(data);
+        options.onTree?.(data);
         renderTree(data);
     }
 
-    function renderJob(job, jobTabs) {
-        if (options.renderJob) return options.renderJob(job, jobTabs);
+    function renderJob(job) {
+        if (options.renderJob) return options.renderJob(job);
         const expanded = expandedJob === 'auto' ? !job.collapsed : expandedJob === job.id;
         const name = escapeHtml(job.label || job.id);
         const tasks = (job.active_tasks || []).map(task => {
@@ -1124,15 +719,16 @@ window.LiveProgress = function(configure = () => ({})) {
     }
 
     function renderTree(data) {
+        options.beforeRender?.(data);
         if (data.active_jobs.length > 0) {
             idleMessage.style.display = 'none';
             const hidden = data.hidden_jobs || [];
-            // Replace the selected preview with its details in place, even
+            // Replace the selected queued job with its details in place, even
             // when all three regular slots are occupied by running jobs.
-            const previews = new Map((data.queued_jobs || []).map(c => [c.id, {...c, status: 'queued', collapsed: true}]));
+            const queuedJobs = new Map((data.queued_jobs || []).map(c => [c.id, {...c, status: 'queued', collapsed: true}]));
             const cards = [];
             for (const job of data.active_jobs) {
-                if (previews.has(job.id)) previews.set(job.id, job);
+                if (queuedJobs.has(job.id)) queuedJobs.set(job.id, job);
                 else cards.push(job);
             }
             // Tabular digits let all rows reserve the widest counters without
@@ -1147,21 +743,13 @@ window.LiveProgress = function(configure = () => ({})) {
             }
             jobTree.style.setProperty('--done-width', `${doneChars}ch`);
             jobTree.style.setProperty('--failed-width', failedChars ? `calc(${failedChars}ch + 28px)` : '0px');
-            const queue = Array.from(previews.values(), job => renderJob(job));
+            const queue = Array.from(queuedJobs.values(), job => renderJob(job));
             const more = hidden.filter(item => item.status === 'queued');
             // Some newest jobs already appear in cards. The five oldest
             // always end the queue, regardless of how many jobs are running.
             if (more.length) queue.splice(-5, 0, options.overflow?.(more, 'job') || '');
             const overflow = options.overflow?.(hidden.filter(item => item.status !== 'queued'), 'job') || '';
-            const byJob = new Map();
-            const active = new Map((data.screencasts || []).filter(tab => tab.active).map(tab => [tab.id, tab.job_id]));
-            for (const button of tabs.querySelectorAll('.tab')) {
-                const id = active.get(button.dataset.targetId);
-                if (!id) continue;
-                if (!byJob.has(id)) byJob.set(id, []);
-                byJob.get(id).push(button);
-            }
-            replaceJobTree(cards.map(c => renderJob(c, byJob.get(c.id))).join('') + overflow + queue.join(''));
+            replaceJobTree(cards.map(c => renderJob(c)).join('') + overflow + queue.join(''));
             if (focusTask) {
                 const toggle = jobTree.querySelector(`[data-task-id="${focusTask}"] .task-toggle`);
                 if (toggle) {
@@ -1180,14 +768,15 @@ window.LiveProgress = function(configure = () => ({})) {
             replaceJobTree('');
         }
 
-        paintLivePreview(viewport.querySelector('img'));
-        pruneHookState();
+        options.afterRender?.();
+        pruneStepState();
         updateDurationBadges();
     }
 
     const options = configure({
-        monitor, viewport, serverNowMs, escapeHtml, escapeAttr, localDate, relativeCreatedAt, formatDuration,
-        renderStatusBadge, renderDurationBadge, renderStepList, jobDuration, stableTaskMedia,
+        monitor, jobTree, selectJob, detailsVisible, patchProgressItem, serverNowMs, escapeHtml, escapeAttr, localDate, relativeCreatedAt, formatDuration,
+        renderStatusBadge, renderDurationBadge, renderStepList, jobDuration,
+        get latestTree() { return latestTree; },
         cpuIcon, clockIcon, diskIcon, taskIcon, retryLabel, rateLimitLabel,
         get expandedJob() { return expandedJob; },
         get expandedTask() { return expandedTask; },
@@ -1202,7 +791,6 @@ window.LiveProgress = function(configure = () => ({})) {
     let onScreen = false;
     let detailOnScreen = false;
     let pollMode;
-    let frameOnScreen = false;
     let awayTimer = null;
     let backgroundPolling = false;
     let summaryViewportPause = false;
@@ -1271,9 +859,9 @@ window.LiveProgress = function(configure = () => ({})) {
         if (backgroundPolling) requestUrl.searchParams.set('background', '1');
         if (omittedTree) requestUrl.searchParams.set('tree', '0');
         else {
-            if (useScreenshots()) requestUrl.searchParams.set('screenshots', '1');
+            options.detailsParams?.(requestUrl.searchParams, latestMetrics);
             requestUrl.searchParams.set(options.expandedParam || 'expanded_job', requestedJob);
-            if (pinnedTab && pinnedTab === expandedTask) requestUrl.searchParams.set(options.focusParam || 'focus_task', pinnedTab);
+            if (expandedTask && options.focusedTask === expandedTask) requestUrl.searchParams.set(options.focusParam || 'focus_task', expandedTask);
             if (requestedBucket) requestUrl.searchParams.set(options.moreParam || 'more_tasks', requestedBucket);
         }
         fetch(requestUrl, { credentials: 'same-origin', cache: 'no-store' })
@@ -1352,37 +940,6 @@ window.LiveProgress = function(configure = () => ({})) {
             });
     }
 
-    // CDP frames arrive faster than the JSON poll. Refresh the visible frame
-    // on its own cheap timer (one local file read per request), never while
-    // collapsed, hidden, or still waiting on the previous frame.
-    const screencastFrameMs = 1000;
-    const screencastFrameInterval = setInterval(() => {
-        if (!monitor.isConnected) {
-            clearInterval(screencastFrameInterval);
-            return;
-        }
-        if (pendingFrame || !selectedTab || !frameOnScreen || !detailsVisible()) return;
-        let next;
-        if (openTabs.length > 1 && canFollowTabs() && (!placeholder.hidden || performance.now() >= followUntil)) {
-            // Several workers may finish navigation together. Keep the
-            // current view for its full turn before following a new load.
-            const live = openTabs.filter(tab => tab.loaded_at);
-            for (const tab of live) {
-                if (followedLoads.get(tab.id) !== tab.loaded_at && (!next || tab.loaded_at > next.loaded_at)) next = tab;
-            }
-            if (next) {
-                // A missing JPEG must not block the other loads. Rotation
-                // below will revisit this tab while the cast is still live.
-                followedLoads.set(next.id, next.loaded_at);
-            } else if (selectedTab.screencast_url && live.length) {
-                const index = live.findIndex(tab => tab.id === lastTriedTab);
-                next = live[(index + 1) % live.length];
-            }
-            if (next) lastTriedTab = next.id;
-        }
-        loadScreencastFrame(next);
-    }, screencastFrameMs);
-
     function startPolling() {
         if (pollInterval || !monitor.isConnected) return;
         fetchProgress();
@@ -1456,7 +1013,7 @@ window.LiveProgress = function(configure = () => ({})) {
     }
 
     function patchProgressItem(url, action, btn, errorLabel) {
-        // Pages can offer read-only previews even for signed-in users.
+        // Pages can offer read-only progress even for signed-in users.
         if (monitor.hasAttribute('data-read-only')) return Promise.resolve();
         if (!url || !action || new URL(url, location.href).origin !== location.origin) return Promise.resolve();
         setActionButtonState(btn, true);
@@ -1489,29 +1046,22 @@ window.LiveProgress = function(configure = () => ({})) {
     collapseBtn.disabled = false;
     monitor.addEventListener('click', function(event) {
         // Only blank surfaces toggle here. Badges handle touch separately and the
-        // job tree, preview and action buttons handle their own interactions.
+        // job tree and action buttons handle their own interactions.
         if (event.target.matches('.progress-content, .tree-container, .job-tree, .idle-message, #progress-monitor')
             && collapseBtn.getClientRects().length) toggleDetails();
     });
 
     jobTree.addEventListener('click', function(event) {
-        const tab = event.target.closest('.job-tabs .tab');
-        if (tab) {
-            const id = tab.parentNode.dataset.targetId;
-            expandedTask = focusTask = id;
-            selectJob(tab.closest('.job-item').dataset.jobId, id, true);
-            return;
-        }
         const plainClick = event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
         const taskToggle = event.target.closest('.task-toggle');
         const taskLink = plainClick && event.target.closest('.task-header-link');
         if (taskToggle || taskLink) {
             const id = event.target.closest('.task-item').dataset.taskId;
-            const hasTab = latestTree.screencasts?.some(item => item.id === id);
-            if (taskLink && !hasTab) return;
+            const selectable = options.canSelectTask?.(id);
+            if (taskLink && !selectable) return;
             event.preventDefault();
             if (taskToggle) expandedTask = expandedTask === id ? '' : id;
-            if (hasTab) selectJob(event.target.closest('.job-item').dataset.jobId, id, true);
+            if (selectable) selectJob(event.target.closest('.job-item').dataset.jobId, id, true);
             else renderTree(latestTree);
             taskToggle?.focus({preventScroll: true});
             return;
@@ -1529,14 +1079,10 @@ window.LiveProgress = function(configure = () => ({})) {
         if (header && (title || !event.target.closest('a, button:not(.job-toggle)'))) {
             const id = header.closest('.job-item').dataset.jobId;
             const opening = title || header.querySelector('.job-toggle').getAttribute('aria-expanded') === 'false';
-            // Prefer a live tab over a saved screenshot, even if all tabs
-            // for this job have been hidden in the browser.
-            const matches = latestTree.screencasts?.filter(item => item.job_id === id) || [];
-            if (title && !matches.length) return;
+            const taskId = options.preferredTask?.(id);
+            if (title && !taskId) return;
             event.preventDefault();
-            const live = matches.find(item => item.active && item.id === selectedTab?.id)
-                || matches.find(item => item.active) || matches[0];
-            selectJob(opening ? id : '', opening ? live?.id : undefined, true);
+            selectJob(opening ? id : '', opening ? taskId : undefined, true);
             return;
         }
         const expansion = event.target.closest('a[data-expand-progress-tasks]');
@@ -1613,18 +1159,15 @@ window.LiveProgress = function(configure = () => ({})) {
     const viewportObserver = new IntersectionObserver(entries => {
         for (const entry of entries) {
             const visible = entry.isIntersecting && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0;
-            if (entry.target === screencastPanel) frameOnScreen = visible;
-            else if (entry.target === detailPanel) detailOnScreen = visible;
+            if (entry.target === detailPanel) detailOnScreen = visible;
             // The idle strip has zero height. Its position still tells us
             // whether to poll for new work or back off while scrolled away.
             else onScreen = entry.isIntersecting && entry.intersectionRect.width > 0;
         }
         visibilityChanged();
-        if (frameOnScreen && selectedTab && !placeholder.hidden) loadScreencastFrame();
     }, { threshold: [0, 0.001] });
     viewportObserver.observe(monitor);
     viewportObserver.observe(detailPanel);
-    viewportObserver.observe(screencastPanel);
     document.addEventListener('visibilitychange', visibilityChanged);
     updateRateLimitBadges();
     const durationInterval = setInterval(() => {

@@ -18,8 +18,7 @@
         flex: none;
         height: var(--progress-monitor-height);
     }
-    /* Task progress participates in the preview grid, and native Activity
-       renders a full page. Only the admin's global monitor docks to the viewport. */
+    /* Only the admin's global monitor docks to the viewport. */
     #container > #progress-monitor {
         position: fixed;
         inset: auto 0 0;
@@ -68,7 +67,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 16px;
-    /* Keep the sticky controls readable over bright live previews. */
+    /* Keep the sticky controls readable as the task list scrolls. */
     background: var(--progress-surface);
     border-bottom: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
     position: sticky;
@@ -336,7 +335,7 @@
 #progress-monitor.collapsed .progress-content {
     display: none;
 }
-/* Keep read-only previews free of mutation controls. */
+/* Keep read-only views free of mutation controls. */
 #progress-monitor.is-guest .job-action-btn,
 #progress-monitor.is-guest .cancel-item-btn,
 #progress-monitor.is-guest .pause-item-btn,
@@ -345,229 +344,6 @@
 #progress-monitor[data-read-only] .pause-item-btn {
     display: none !important;
 }
-
-/* A standalone monitor can display live previews without a page-wide
-   toolbar stylesheet. Keep the same geometry inside an existing browser. */
-.screencast-panel { overflow: hidden; padding: 0; }
-.screencast-panel .chrome-top { border-bottom: 1px solid; }
-.screencast-panel .tabs { display: flex; align-items: flex-end; }
-.screencast-panel :is(.tab, .toolbar) { display: flex; align-items: center; }
-.screencast-panel :is(.tab-title, .omnibox) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.screencast-panel .omnibox { min-width: 0; flex: 1; border-radius: 18px; }
-#progress-monitor .screencast-panel {
-    display: none;
-    flex: 0 0 clamp(320px, 34%, 490px);
-    min-width: 0;
-    position: sticky;
-    top: 49px;
-    border: 1px solid light-dark(#b7c1cc, var(--line, #394a5e));
-    border-radius: 10px;
-    background: var(--paper, light-dark(#fff, #1d2836));
-    box-shadow: 0 2px 6px #1e293b10;
-}
-#progress-monitor .screencast-panel.visible { display: block; }
-:is(#progress-monitor, .agent-browsers) .screencast-panel [hidden] { display: none; }
-:is(#progress-monitor, .agent-browsers) .chrome-top { background: light-dark(#e6e9ee, var(--hint, #344253)); border-color: light-dark(#d6d9dd, var(--line, #394a5e)); }
-:is(#progress-monitor, .agent-browsers) .tab-strip {
-    display: flex;
-    align-items: center;
-    padding: 2px 8px 0 0;
-}
-:is(#progress-monitor, .agent-browsers) .tabs {
-    position: relative;
-    min-width: 0;
-    gap: 0;
-    padding: 0 9px;
-    height: 35px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-}
-:is(#progress-monitor, .agent-browsers) .preview-tab {
-    position: relative;
-    /* Share the strip across nodes before resorting to horizontal scrolling. */
-    flex: 1 1 260px;
-    min-width: 40px;
-    container-type: inline-size;
-    width: 260px;
-    height: 100%;
-}
-:is(#progress-monitor, .agent-browsers) .tab {
-    position: relative;
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    height: 100%;
-    padding: 6px 32px 6px 14px;
-    gap: 9px;
-    border: 0;
-    border-radius: 10px 10px 0 0;
-    box-sizing: border-box;
-    background: transparent;
-    color: light-dark(#3c4043, var(--ink, #e3e8ef));
-    font: 400 13px/18px system-ui, sans-serif;
-    cursor: pointer;
-}
-:is(#progress-monitor, .agent-browsers) .tab :is(svg,img) { flex: none; width: 16px; height: 16px; }
-:is(#progress-monitor, .agent-browsers) .tab svg { fill: none; stroke: currentColor; stroke-width: 2.2; }
-:is(#progress-monitor, .agent-browsers) .tab:hover { background: light-dark(#ffffff70, #ffffff16); }
-:is(#progress-monitor, .agent-browsers) .preview-tab:not([hidden]):has(.tab[aria-selected=false]) + .preview-tab .tab[aria-selected=false]::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    width: 1px;
-    height: 16px;
-    background: #5f63684d;
-}
-:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true] {
-    background: var(--paper, light-dark(#fff, #1d2836));
-    color: light-dark(#202124, var(--ink, #e3e8ef));
-    z-index: 1;
-}
-/* Curve the selected tab into the toolbar without adding hit targets. */
-:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true]::before,
-:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true]::after {
-    content: "";
-    position: absolute;
-    bottom: 0;
-    width: 9px;
-    height: 9px;
-    pointer-events: none;
-    background: radial-gradient(circle at top left, transparent 8px, var(--paper, light-dark(#fff, #1d2836)) 8.5px);
-}
-:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true]::before { right: 100%; }
-:is(#progress-monitor, .agent-browsers) .tab[aria-selected=true]::after { left: 100%; transform: scaleX(-1); }
-:is(#progress-monitor, .agent-browsers) .tab-title { text-align: left; }
-:is(#progress-monitor, .agent-browsers) .tab:focus-visible { outline-offset: -3px; }
-:is(#progress-monitor, .agent-browsers) .toolbar { padding: 5px 4px; gap: 6px; background: var(--paper, light-dark(#fff, #1d2836)); }
-:is(#progress-monitor, .agent-browsers) .chrome-top :is(.toolbar button, .close-preview, .open-preview) {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 32px;
-    height: 32px;
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    border: 0;
-    border-radius: 50%;
-    color: light-dark(#5f6368, var(--muted, #aebccb));
-    cursor: pointer;
-}
-:is(#progress-monitor, .agent-browsers) .chrome-top button.close-preview {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 19px;
-    height: 19px;
-    z-index: 2;
-}
-@container (max-width: 132px) {
-    :is(#progress-monitor, .agent-browsers) .tab { padding: 6px 8px; gap: 5px; font-size: 12px; }
-    :is(#progress-monitor, .agent-browsers) .chrome-top button.close-preview { right: 3px; }
-    :is(#progress-monitor, .agent-browsers) .preview-tab:not(:hover, :focus-within) .close-preview { visibility: hidden; }
-    :is(#progress-monitor, .agent-browsers) .preview-tab:is(:hover, :focus-within) .tab { padding-right: 23px; }
-}
-@container (max-width: 90px) {
-    /* The same generic browser icon on every tab would crowd out the hostname. */
-    :is(#progress-monitor, .agent-browsers) .tab svg { display: none; }
-    :is(#progress-monitor, .agent-browsers) .tab { padding-inline: 5px; }
-}
-:is(#progress-monitor, .agent-browsers) .chrome-top label.open-preview {
-    position: relative;
-    color: light-dark(#35383c, var(--ink, #e3e8ef));
-    width: 28px;
-    height: 28px;
-}
-:is(#progress-monitor, .agent-browsers) .open-preview select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    min-width: 0;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-}
-:is(#progress-monitor, .agent-browsers) .open-preview:focus-within { outline: 2px solid light-dark(#3575c9, var(--blue, #8bc3ff)); }
-:is(#progress-monitor, .agent-browsers) .chrome-top :is(.toolbar button:enabled, .close-preview, .open-preview):hover {
-    background: #20212412;
-}
-:is(#progress-monitor, .agent-browsers) .chrome-top .toolbar button:disabled { color: light-dark(#bdc1c6, var(--muted, #aebccb)); cursor: default; }
-:is(#progress-monitor, .agent-browsers) .chrome-top :is(.toolbar button, .close-preview, .open-preview) svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.3;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-:is(#progress-monitor, .agent-browsers) .chrome-top button.close-preview svg { width: 14px; height: 14px; stroke-width: 1.8; }
-:is(#progress-monitor, .agent-browsers) .omnibox {
-    background: light-dark(#f1f3f4, var(--base, #151f2c));
-    color: light-dark(#3c4043, var(--ink, #e3e8ef));
-    padding: 6px 12px;
-    font: 13px/19px system-ui, sans-serif;
-    text-decoration: none;
-}
-:is(#progress-monitor, .agent-browsers) .omnibox:hover { background: light-dark(#e8eaed, var(--hint, #344253)); }
-:is(#progress-monitor, .agent-browsers) .omnibox[href]::before {
-    content: "";
-    display: inline-block;
-    width: 16px;
-    height: 16px;
-    vertical-align: -3px;
-    margin-right: 8px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235f6368' stroke-width='1.5'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M8 4.5V6M8 7.5v4'/%3E%3C/svg%3E") center/contain no-repeat;
-}
-:is(#progress-monitor, .agent-browsers) .screencast-frame {
-    display: block;
-    min-height: 0;
-    aspect-ratio: 16 / 9;
-    padding: 0;
-    background: light-dark(#f6f8fa, var(--base, #151f2c));
-    text-decoration: none !important;
-    overflow: hidden;
-}
-:is(#progress-monitor, .agent-browsers) .screencast-frame img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top center;
-}
-:is(#progress-monitor, .agent-browsers) .screencast-frame img[data-cover] {
-    object-fit: contain;
-    object-position: center;
-}
-:is(#progress-monitor, .agent-browsers) .screencast-placeholder {
-    display: flex;
-    height: 100%;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 10px;
-    color: light-dark(#3a5279, var(--blue, #8bc3ff));
-    background:
-        radial-gradient(#436eb51a 1px, transparent 1px) center / 16px 16px,
-        linear-gradient(120deg, light-dark(#f3f0ff, var(--base, #151f2c)), light-dark(#eef6ff, var(--paper, light-dark(#fff, #1d2836))) 55%, light-dark(#e7faf6, var(--base, #151f2c)));
-    font-weight: 600;
-}
-:is(#progress-monitor, .agent-browsers) .screencast-placeholder-icon {
-    width: 36px;
-    height: 36px;
-    padding: 8px;
-    border-radius: 14px;
-    background: var(--paper, light-dark(#fff, #1d2836));
-    box-shadow: 0 3px 12px #3758a21c;
-    fill: none;
-    stroke: light-dark(#4268ba, var(--blue, #8bc3ff));
-    stroke-width: 1.6;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-}
-:is(#progress-monitor, .agent-browsers) .screencast-placeholder:not(.finished) .capture-check { display: none; }
-:is(#progress-monitor, .agent-browsers) .screencast-placeholder.finished .screencast-placeholder-icon { stroke: light-dark(#148166, #81d7aa); }
 
 /* Idle Message */
 #progress-monitor .idle-message {
@@ -617,7 +393,7 @@
 #progress-monitor .job-header a.job-badge:hover {
     text-decoration: underline !important;
 }
-/* Let long job names truncate before they displace the tabs or controls. */
+/* Let long job names truncate before they displace the controls. */
 #progress-monitor .job-info {
     display: flex;
     align-items: center;
@@ -735,7 +511,6 @@
 #progress-monitor .job-stats :is(.done, .failed) svg { stroke-width: 2.2; opacity: 1; }
 /* Split the available space evenly regardless of title length. Reserve
    the same stats columns across running rows, including missing values. */
-#progress-monitor .job-info:has(.job-tabs) .job-title-link { flex: 1 1 0; }
 #progress-monitor .job-tree:has(.compact.started .machine) { --machine-width: 12ch; }
 @container (min-width: 601px) {
     #progress-monitor .compact.started .job-stats {
@@ -751,28 +526,6 @@
     #progress-monitor .compact.started .failed { grid-column: 3; }
     #progress-monitor .compact.started .duration-badge { grid-column: 4; }
     #progress-monitor .compact .duration-badge { min-width: 13ch; box-sizing: border-box; text-align: right; }
-}
-#progress-monitor .job-tabs {
-    display: flex;
-    flex: 1 1 0;
-    height: 28px;
-    padding: 2px 5px 0;
-    border-radius: 7px;
-    background: light-dark(#e6e9ee, var(--hint, #344253));
-}
-#progress-monitor .job-tabs .preview-tab { flex-basis: 190px; max-width: 250px; }
-#progress-monitor .job-tabs .tab {
-    display: flex;
-    align-items: center;
-    padding: 3px 8px;
-    gap: 6px;
-    border-radius: 7px 7px 0 0;
-    font-size: 12px;
-}
-#progress-monitor .job-tabs .tab-title {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
 }
 #progress-monitor .job-toggle {
     display: grid;
@@ -821,7 +574,6 @@
 @container (max-width: 799px) {
     #progress-monitor .job-badges .job-badge { padding-inline: 3px; gap: 3px; font-size: 11px; }
     #progress-monitor .job-info { gap: 5px; }
-    #progress-monitor .job-info:has(.job-tabs) .job-title-link > span { display: none; }
     #progress-monitor .job-title-link { flex-basis: 0; }
     #progress-monitor .job-settings { display: grid; place-items: center; }
     #progress-monitor .job-info:has(.job-settings[aria-expanded=false]) + .job-badges {
@@ -833,14 +585,13 @@
     /* Leave room for three-digit CPU percentages without shrinking the icons. */
     #progress-monitor .job-badges { gap: 3px; }
     #progress-monitor .job-badges .job-badge { padding-inline: 2px; gap: 2px; }
-    /* Reserve the middle of the row for live tabs, even with two counts. */
     #progress-monitor .job-info { gap: 3px; }
     #progress-monitor .job-info .job-title-link { flex: none; }
     #progress-monitor .job-title-link span,
     #progress-monitor .job-stats :is(.machine, .status-badge, .duration-badge) { display: none; }
     #progress-monitor .job-stats { flex: none; }
     /* Stack the title and queue metadata within the normal control height
-       so long localized dates cannot squeeze the domain out of view. */
+       so long localized dates cannot squeeze the job title out of view. */
     #progress-monitor .queued .job-info {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
@@ -856,12 +607,10 @@
     #progress-monitor .queued .job-stats :is([data-retry-at], [data-rate-limited-until]) ~ time.duration-badge { display: none; }
     #progress-monitor .queued .job-stats .status-badge.queued { display: inline-flex; font-size: inherit; min-width: 16ch; }
     #progress-monitor .queued .job-stats time.duration-badge { display: block; font-size: inherit; padding-inline-start: 6px; }
-    #progress-monitor .job-tabs .preview-tab { min-width: 28px; }
-    #progress-monitor .job-tabs .tab { gap: 3px; padding-inline: 4px; }
 }
 
 @container (max-width: 410px) {
-    /* With both caps the page icon pushes the second pair onto a new line
+    /* With both caps the icon pushes the second pair onto a new line
        on phones. Align the limits without stacking shorter, uncapped totals. */
     #progress-monitor .job-usage:has(> span:first-child > a):has(> span + span > a) {
         flex-direction: column;
@@ -917,10 +666,6 @@
     border-bottom: 1px solid light-dark(#e3e9f0, var(--line, #394a5e));
 }
 
-/* With several URLs in flight, keep the hook columns aligned as the
-   number of running and finished hooks changes between polls. */
-/* Use the same inset and icon slots before and after a capture starts.
-   The URL and cancel button must stay put while the favicon loads. */
 #progress-monitor .task-header.parallel { padding: 3px 8px; gap: 6px; }
 #progress-monitor .parallel .task-header-link,
 #progress-monitor .task-toggle {
@@ -940,14 +685,11 @@
 #progress-monitor .parallel .task-toggle { flex: 1; }
 #progress-monitor .task-toggle:hover { background: light-dark(#f3f7fc, var(--base, #151f2c)); }
 #progress-monitor .task-toggle::before { flex: none; box-sizing: border-box; width: 7px; height: 7px; margin: 3.5px; }
-#progress-monitor .parallel .task-favicon { position: static; transform: none; }
-#progress-monitor .parallel .task-favicon svg { width: 100%; height: 100%; }
 #progress-monitor .task-toggle[aria-expanded=true] { padding: 8px; }
 #progress-monitor .task-toggle .task-title { flex: 1; text-align: left; }
 #progress-monitor .task-stage { width: 22%; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 #progress-monitor .task-stage.running { color: light-dark(#175b9f, var(--blue, #8bc3ff)); }
 #progress-monitor .task-toggle .error { color: light-dark(#b32630, #ff9996); }
-#progress-monitor .hook-progress { width: 46px; text-align: right; }
 #progress-monitor .task-toggle .progress-bar-container { width: 15%; }
 #progress-monitor .task-toggle .progress-bar { display: block; }
 #progress-monitor .parallel .duration-badge { width: 55px; text-align: right; }
@@ -993,7 +735,7 @@
     color: inherit;
 }
 /* Setup belongs to the job. Align its label with the first row of
-   hooks even when more hooks arrive on the next poll. */
+   steps even when more steps arrive on the next poll. */
 #progress-monitor .job-setup {
     display: flex;
     align-items: flex-start;
@@ -1015,46 +757,6 @@
     border: 0;
     padding: 0;
 }
-#progress-monitor .task-preview {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    width: 84px;
-    height: 52px;
-    flex: 0 0 84px;
-    border-radius: 6px;
-    border: 1px solid light-dark(#d5dde6, var(--line, #394a5e));
-    background: var(--paper, light-dark(#fff, #1d2836));
-    color: light-dark(#576678, var(--muted, #aebccb));
-    overflow: hidden;
-    text-decoration: none;
-}
-#progress-monitor .task-preview:hover {
-    border-color: #1c65b6;
-    box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.2);
-}
-#progress-monitor .task-preview img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top center;
-    display: block;
-}
-#progress-monitor .task-preview img:not([data-loaded]),
-#progress-monitor img.task-favicon:not([data-loaded]) {
-    visibility: hidden;
-}
-#progress-monitor .task-preview-loading {
-    position: absolute;
-    font-size: 20px;
-}
-#progress-monitor .task-preview img[data-loaded] + .task-preview-loading {
-    display: none;
-}
-#progress-monitor .task-preview.placeholder {
-    font-size: 20px;
-}
 #progress-monitor .task-info {
     flex: 1;
     min-width: 0;
@@ -1066,14 +768,10 @@
     gap: 8px;
     min-width: 0;
 }
-#progress-monitor .task-title-line:has(.task-favicon) { padding-left: 23px; }
-#progress-monitor .task-header a.task-header-link,
-#progress-monitor .task-header a.task-preview,
-#progress-monitor .toolbar a.omnibox {
+#progress-monitor .task-header a.task-header-link {
     text-decoration: none !important;
 }
 #progress-monitor .task-header-link:hover .task-title { color: light-dark(#175b9f, var(--blue, #8bc3ff)); }
-#progress-monitor .task-preview canvas { width: 100%; height: 100%; }
 #progress-monitor .runner-message {
     background: light-dark(#f0f6fc, var(--base, #151f2c));
     color: light-dark(#38495c, var(--muted, #aebccb));
@@ -1089,33 +787,12 @@
 }
 #progress-monitor .job-queued a { text-decoration: none !important; }
 #progress-monitor .job-queued a:hover { color: light-dark(#175b9f, var(--blue, #8bc3ff)); }
-#progress-monitor .task-favicon {
-    width: 16px;
-    height: 16px;
-    position: absolute;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    border-radius: 3px;
-    object-fit: cover;
-    object-position: top center;
-    background: var(--paper, light-dark(#fff, #1d2836));
-    flex: 0 0 16px;
-}
 #progress-monitor .task-title {
     margin-right: auto;
     color: light-dark(#1c2c3b, var(--ink, #e3e8ef));
     font-size: 12px;
     font-weight: 600;
     line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-#progress-monitor .task-url {
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-    font-size: 11px;
-    color: light-dark(#293b4e, var(--ink, #e3e8ef));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1157,7 +834,6 @@ span[data-rate-limited-until] {
 #progress-monitor .task-retry + .task-retry { display: flex; color: light-dark(#526171, var(--muted, #aebccb)); }
 @container (max-width: 480px) {
     #progress-monitor .queued-compact .task-header:has(.task-retry) { gap: 4px; }
-    #progress-monitor .queued-compact .task-header:has(.task-retry) .url-prefix { display: none; }
 }
 #progress-monitor .task-queued-icon {
     flex: 0 0 6px;
@@ -1177,9 +853,9 @@ span[data-rate-limited-until] {
     text-overflow: ellipsis;
 }
 
-/* Hook badges sit in a fixed grid. Every cell has the same width, so a
-   running hook's growing duration or a new hook never reflows the rest;
-   new hooks are appended in the order they first appear. */
+/* Step badges sit in a fixed grid. Every cell has the same width, so a
+   running step's growing duration or a new step never reflows the rest;
+   new steps are appended in the order they first appear. */
 #progress-monitor .step-list {
     padding: 6px 8px;
     background: var(--paper, light-dark(#fff, #1d2836));
@@ -1207,9 +883,9 @@ span[data-rate-limited-until] {
     white-space: nowrap;
     text-decoration: none;
     transition: background-color 0.4s ease, color 0.4s ease;
-    animation: hook-badge-enter 0.35s ease-out;
+    animation: step-badge-enter 0.35s ease-out;
 }
-@keyframes hook-badge-enter {
+@keyframes step-badge-enter {
     from { opacity: 0; transform: translateY(3px); }
 }
 #progress-monitor .step-badge[href]:hover {
@@ -1241,15 +917,15 @@ span[data-rate-limited-until] {
     border: 1.5px solid currentColor;
     border-right-color: transparent;
     border-radius: 50%;
-    animation: hook-badge-spin 0.9s linear infinite;
+    animation: step-badge-spin 0.9s linear infinite;
 }
-@keyframes hook-badge-spin {
+@keyframes step-badge-spin {
     to { transform: rotate(360deg); }
 }
 #progress-monitor .step-badge .badge-label {
     flex: 1 1 auto;
     min-width: 0;
-    /* The tooltip has the full hook name. Keep the time and status in view. */
+    /* The tooltip has the full step name. Keep the time and status in view. */
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -1258,8 +934,8 @@ span[data-rate-limited-until] {
     font-variant-numeric: tabular-nums;
     opacity: 0.92;
 }
-/* Duration on a log scale (--hook-scale 0..1) as a hairline along the
-   bottom, so slow hooks still stand out at a glance. It only ever grows. */
+/* Duration on a log scale (--step-scale 0..1) as a hairline along the
+   bottom, so slow steps still stand out at a glance. It only ever grows. */
 #progress-monitor .step-badge .badge-bar {
     position: absolute;
     left: 0;
@@ -1269,12 +945,12 @@ span[data-rate-limited-until] {
     background: currentColor;
     opacity: 0.6;
     transform-origin: left center;
-    transform: scaleX(var(--hook-scale, 0));
+    transform: scaleX(var(--step-scale, 0));
     transition: transform 1s linear;
 }
-/* Running foreground hooks are what the capture is waiting on: the
-   brightest cells in the grid. Background (.bg) hooks run for the whole
-   capture, so while running they recede to a faint amber. */
+/* Running foreground steps are what the task is waiting on: the
+   brightest cells in the grid. Background (.bg) steps run for the whole
+   task, so while running they recede to a faint amber. */
 #progress-monitor .step-badge.started {
     background-color: rgba(240, 183, 47, 0.22);
     color: light-dark(#754400, #edd195);
@@ -1295,7 +971,7 @@ span[data-rate-limited-until] {
     background-color: rgba(248, 81, 73, 0.12);
     color: light-dark(#b32630, #ff9996);
 }
-/* The navigation error is already highlighted in the task header.
+/* The original error is already highlighted in the task header.
    Keep each affected result inspectable without repeating the red fill. */
 #progress-monitor .step-badge.failed.dependent {
     background-color: rgba(110, 118, 129, 0.06);
@@ -1309,8 +985,7 @@ span[data-rate-limited-until] {
     background-color: rgba(210, 153, 34, 0.08);
     color: light-dark(#86520b, #edd195);
 }
-#progress-monitor .step-badge.skipped,
-#progress-monitor .step-badge.noresults {
+#progress-monitor .step-badge.skipped {
     background-color: rgba(110, 118, 129, 0.08);
     color: light-dark(#576678, var(--muted, #aebccb));
 }
@@ -1333,7 +1008,6 @@ span[data-rate-limited-until] {
     border-radius: 50%;
     background: currentColor;
 }
-#progress-monitor .status-badge.sealed,
 #progress-monitor .status-badge.succeeded { color: light-dark(#186540, #81d7aa); }
 #progress-monitor .status-badge.failed { color: light-dark(#a52a32, #ff9996); }
 #progress-monitor .status-badge.paused,
@@ -1361,13 +1035,6 @@ span[data-rate-limited-until] {
         flex-direction: column;
         padding: 10px 8px;
     }
-    #progress-monitor .screencast-panel {
-        position: static;
-        order: -1;
-        width: min(100%, 430px);
-        flex-basis: auto;
-        align-self: center;
-    }
     #progress-monitor .job-header {
         gap: 5px;
         padding: 7px 6px;
@@ -1382,7 +1049,7 @@ span[data-rate-limited-until] {
         padding: 5px 8px;
         gap: 8px;
     }
-    /* Leave the URL its own line. The bar and individual hook cells
+    /* Leave the title its own line. The bar and individual step cells
        already convey progress on small screens. */
     #progress-monitor .task-meta.step-count,
     #progress-monitor .task-title-line .pid-label {
@@ -1423,30 +1090,14 @@ span[data-rate-limited-until] {
     #progress-monitor .progress-content {
         padding: 8px;
     }
-    #progress-monitor .screencast-panel {
-        width: 100%;
-        align-self: stretch;
-    }
     #progress-monitor .job-stats { gap: 4px 8px; font-size: 11px; }
     #progress-monitor .status-badge,
     #progress-monitor .duration-badge,
     #progress-monitor .pid-label {
         justify-self: start;
     }
-    #progress-monitor .task-preview {
-        width: 56px;
-        height: 42px;
-        flex-basis: 56px;
-    }
     #progress-monitor .step-list {
         padding: 7px 8px;
         grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     }
-}
-#progress-monitor .task-title.task-url {
-    display: block;
-    white-space: nowrap;
-    font: inherit;
-    font-weight: 600;
-    line-height: 1.3;
 }
