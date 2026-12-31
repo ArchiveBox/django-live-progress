@@ -4,7 +4,7 @@ from secrets import token_urlsafe
 
 SECRET_KEY = token_urlsafe()
 ROOT_URLCONF = "urls"
-INSTALLED_APPS = ["django.contrib.staticfiles", "django_live_progress"]
+INSTALLED_APPS = ["django.contrib.staticfiles", "django_live_progress", "exports"]
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 if "PGDATABASE" in os.environ:
     DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "NAME": os.environ["PGDATABASE"]}}
