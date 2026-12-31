@@ -1,0 +1,28 @@
+django_live_progress/static/django_live_progress/live.js
+  s_994bf837567c7c::t_7ef292cd87b957 263-264,1214,1221-1223,1226-1232,1239-1241,1290-1295,1300,1302,1307,1309,1641
+  s_994bf837567c7c::t_9f80f7cba82e4a 1220,1235,1237-1238,1346,1642
+  s_994bf837567c7c::t_c6f21e533c07d8 1224-1225,1233-1234,1236
+tests/test_monitor.py
+  s_994bf837567c7c::t_49ef8adc7dff55 28-32,34
+  s_994bf837567c7c::t_5e6f2efa70f986 2,7,11-17,24-27,33,35-37
+  s_994bf837567c7c::t_214c9b3f532a2c 18-23
+  s_994bf837567c7c::t_8872b01671fda9 38-39
+django_live_progress/templates/django_live_progress/progress_monitor.html
+  s_994bf837567c7c::t_f1e4a7d0b9facb 27-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "777d128c220b8e92f799d1b0b0152fd529f51a01",
+  "prompts": {},
+  "sessions": {
+    "s_994bf837567c7c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ce3d-0e51-7fb0-bbf5-cb4f9e0c02cc",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
