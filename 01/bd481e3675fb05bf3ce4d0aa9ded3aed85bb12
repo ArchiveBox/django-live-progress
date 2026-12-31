@@ -1,0 +1,19 @@
+django_live_progress/tree.py
+  s_4d5480e7cb9b7a::t_ae7eb3ce5b8bda 6,9,297,318-321,335-336,338,344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "01bd481e3675fb05bf3ce4d0aa9ded3aed85bb12",
+  "prompts": {},
+  "sessions": {
+    "s_4d5480e7cb9b7a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5b7-d087-7771-acaf-9a46e7b66d73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
