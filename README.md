@@ -6,7 +6,7 @@
 
 📊 **Show people what their background jobs are doing on a Django page.** They can see how much work remains, expand individual tasks, and open the files a job produces. The panel refreshes in place, so people keep their selection while the queue changes.
 
-![Language pack export with one completed task, a ZIP download and two queued tasks](docs/images/details.png)
+![Language pack export with one completed task, a ZIP download and two queued tasks](https://raw.githubusercontent.com/ArchiveBox/django-live-progress/main/docs/images/details.png)
 
 - **Reports** · Show which monthly statements are ready to download while the rest are still rendering.
 - **Data imports** · Show which files passed validation and which rows need attention.
@@ -80,14 +80,14 @@ flowchart LR
    {% include "django_live_progress/progress_monitor.html" with progress_endpoint=endpoint progress_auto_expand=True %}
    ```
 
-![Collapsed export with queue counts and a progress bar](docs/images/summary.png)
+![Collapsed export with queue counts and a progress bar](https://raw.githubusercontent.com/ArchiveBox/django-live-progress/main/docs/images/summary.png)
 
 📱 **On small screens** the same controls work with stacked task rows.
 
-![Mobile progress panel with the Spanish translation pack expanded](docs/images/mobile.png)
+![Mobile progress panel with the Spanish translation pack expanded](https://raw.githubusercontent.com/ArchiveBox/django-live-progress/main/docs/images/mobile.png)
 
-- [Working Django views](tests/urls.py) · [Template](tests/templates/exports.html) · [Browser tests](tests/test_monitor.py)
-- [Response caching](django_live_progress/views.py) · [CPU and memory sampling](django_live_progress/metrics.py) · [PostgreSQL frame delivery](django_live_progress/frames.py)
+- [Working Django views](https://github.com/ArchiveBox/django-live-progress/blob/main/tests/urls.py) · [Template](https://github.com/ArchiveBox/django-live-progress/blob/main/tests/templates/exports.html) · [Browser tests](https://github.com/ArchiveBox/django-live-progress/blob/main/tests/test_monitor.py)
+- [Response caching](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/views.py) · [CPU and memory sampling](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/metrics.py) · [PostgreSQL frame delivery](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/frames.py)
 - **Related** · celery-progress [PyPI](https://pypi.org/project/celery-progress/) / [GitHub](https://github.com/czue/celery-progress) · django-rq [PyPI](https://pypi.org/project/django-rq/) / [GitHub](https://github.com/rq/django-rq)
 - **Used in ArchiveBox** · [View](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/progressmonitor/views.py) · [Template](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/progressmonitor/templates/progressmonitor/progress_monitor.html) · [Job cards](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/templates/static/progress-monitor.js) · [Metrics](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/progressmonitor/metrics.py)
 
@@ -97,7 +97,7 @@ flowchart LR
 
 ### `progress_monitor.html`
 
-Include [the panel](django_live_progress/templates/django_live_progress/progress_monitor.html) once on a page.
+Include [the panel](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/templates/django_live_progress/progress_monitor.html) once on a page.
 Set `progress_endpoint` to the URL of your Django view. The default is `/progress.json`.
 
 Your worker writes job and task totals. The browser polls the view, redraws changed jobs and remembers
@@ -105,31 +105,31 @@ whether the user collapsed the panel. Set `progress_auto_expand=True` to start w
 
 ### `LiveProgress(configure)`
 
-The [browser script](django_live_progress/static/django_live_progress/live.js) starts automatically.
+The [browser script](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/static/django_live_progress/live.js) starts automatically.
 To customize the cards, extend the panel, clear the `start` block and load your own deferred script
 in `scripts`. Call `LiveProgress` once in that script. Your callback receives the panel controls
 and formatting functions. Return an object with a `renderJob(job, jobTabs)` method to supply each card’s HTML.
 
 ### `browser.html`
 
-The panel includes [the browser preview](django_live_progress/templates/django_live_progress/browser.html)
+The panel includes [the browser preview](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/templates/django_live_progress/browser.html)
 in its `browser` block. The selected task determines which preview is visible.
 Override `actions` to replace the task link, or use `controls` when rendering with `agent=True`.
 
 ### `GET /progress.json`
 
 The panel polls this URL by default. Point `progress_endpoint` at the route you register for
-your [Django view](django_live_progress/views.py). Check permissions before returning job details.
+your [Django view](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/views.py). Check permissions before returning job details.
 
 - `poll=1` requests the current job tree.
 - `tree=0` asks for counts when the panel is collapsed.
 - `background=1` lets the summary callback use cached counts while the tab is hidden.
 
-[Example URL patterns](tests/urls.py)
+[Example URL patterns](https://github.com/ArchiveBox/django-live-progress/blob/main/tests/urls.py)
 
 ### `serve_frames`
 
-[`from django_live_progress.frames import serve_frames`](django_live_progress/frames.py#L24)
+[`from django_live_progress.frames import serve_frames`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/frames.py#L24)
 
 Run this coroutine on the worker for the lifetime of one job.
 
@@ -145,7 +145,7 @@ async serve_frames(
 
 ### `request_frame`
 
-[`from django_live_progress.frames import request_frame`](django_live_progress/frames.py#L82)
+[`from django_live_progress.frames import request_frame`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/frames.py#L82)
 
 Call from an authorized preview view to fetch the current image from [`serve_frames()`](#serve_frames).
 
@@ -160,7 +160,7 @@ request_frame(
 
 ### `progress_response`
 
-[`from django_live_progress.views import progress_response`](django_live_progress/views.py#L30)
+[`from django_live_progress.views import progress_response`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/views.py#L30)
 
 Return this response from the view the progress panel polls. Check access before reading any job data.
 
