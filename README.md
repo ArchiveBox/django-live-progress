@@ -129,108 +129,157 @@ Use `progress_endpoint` to change the default [Django view](https://github.com/A
 
 [`from django_live_progress.tree import job_window`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/tree.py#L27)
 
+```text
+def job_window(
+    jobs: QuerySet, sections: Iterable[tuple[str, QuerySet, int | None]], *,
+    fields: Sequence[str], header_fields: Sequence[str],
+    expanded: str | None = None, limit: int = 3,
+    queue_fields: Sequence[str] = (), queue_limit: int = 10,
+    hidden_url: Callable[[str], str] | None = None,
+    count_key: str | None = None, refresh_total: bool = False,
+) -> JobWindow: ...
+```
+
 Pass authorized querysets in display order. Include id and status in both field sets.
 
 Omit expanded for full rows, pass an empty string for headers or a job ID to load its details.
 Supply queue_fields to show both ends of the queue. Scope count_key to the viewer.
 
-```text
-job_window(
-    jobs, sections, *, fields, header_fields, expanded=None, limit=3,
-    queue_fields=(), queue_limit=10, hidden_url=None, count_key=None,
-    refresh_total=False,
-)
-```
-
 ### `TaskWindow`
 
 [`from django_live_progress.tree import TaskWindow`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/tree.py#L102)
+
+```text
+class TaskWindow:
+    def __init__(
+        self, tasks: QuerySet, *, job_ids: Sequence[str],
+        detailed_ids: Sequence[str], queued_fields: Sequence[str],
+        hidden_url: Callable[[str, str], str], job_field: str = 'job_id',
+        limit: int = 20, expanded: str = '', format_id: Callable[[str], str] = str,
+    ): ...
+    def display(
+        self, fields: Sequence[str], *, active_ids: Set[str], focus: str = '',
+        order_by: str = 'id',
+    ) -> DisplayedTasks: ...
+```
 
 Reserve one shared task budget across jobs, starting with running tasks.
 
 Read queued rows before looking up workers. Pass their active task IDs to
 display() so live work takes priority when only some tasks fit.
 
-```text
-TaskWindow(
-    tasks, *, job_ids, detailed_ids, queued_fields, hidden_url,
-    job_field='job_id', limit=20, expanded='', format_id=str,
-)
-```
-
 #### `TaskWindow.display`
 
 Fetch visible task fields. id, job_field and status are always included.
-
-`display(fields, *, active_ids, focus='', order_by='id')`
 
 ### `StepProgress`
 
 [`from django_live_progress.tree import StepProgress`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/tree.py#L188)
 
+```text
+class StepProgress:
+    def __init__(
+        self, items: Iterable[Row] = (), *, expected: int = 0,
+        final: Sequence[str] = ('succeeded', 'failed', 'skipped'),
+    ): ...
+    def add(
+        self, item: Row, *, started_at: datetime | None = None,
+        ended_at: datetime | None = None, timeout: float | None = None,
+        now: datetime | None = None,
+    ) -> None: ...
+    @property
+    def total(self) -> int: ...
+    @property
+    def completed(self) -> int: ...
+    @property
+    def failed(self) -> int: ...
+    @property
+    def pending(self) -> int: ...
+    @property
+    def progress(self) -> int: ...
+```
+
 Track timing and completion across the steps in one job or task. Supply `expected` to include
 steps that have yet to report. `pending` counts those steps and queued items. `completed` counts successes,
 while `failed` counts failures. Each final status contributes 100 percent to the overall `progress`.
-
-`StepProgress(items=(), *, expected=0, final=('succeeded', 'failed', 'skipped'))`
 
 #### `StepProgress.add`
 
 Add a row with a `status` key. For a running step pass `now`, `started_at` and a `timeout` in
 seconds to estimate progress. A running step stays below 100 percent until a final status arrives.
 
-`add(item, *, started_at=None, ended_at=None, timeout=None, now=None)`
-
 ### `ProcessSteps`
 
 [`from django_live_progress.tree import ProcessSteps`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/tree.py#L253)
 
-Keep the steps belonging to a job or task, keyed by ID and attempt.
+```text
+class ProcessSteps:
+    def __init__(self, machine_id: object): ...
+    def add(
+        self, key: str, process: Row, *, running: bool, status: str,
+        ended_at: datetime | None, **details: object,
+    ) -> None: ...
+    def for_run(self, key: str, since: datetime | None) -> Iterable[Row]: ...
+```
 
-`ProcessSteps(machine_id: object)`
+Keep the steps belonging to a job or task, keyed by ID and attempt.
 
 #### `ProcessSteps.add`
 
 Record the process under a job or task key. The display includes a PID only for a started
 process on the local machine.
 
-`add(key, process, *, running, status, ended_at, **details)`
-
 #### `ProcessSteps.for_run`
 
 Yield rows for `key` active since the supplied timestamp. Pass `None` to include all attempts.
-
-`for_run(key: str, since: datetime | None) -> Iterable[Row]`
 
 ### `StepResults`
 
 [`from django_live_progress.tree import StepResults`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/tree.py#L305)
 
+```text
+class StepResults[T: Model]:
+    def __init__(
+        self, rows: Iterable[T], *, key: Callable[[T], tuple[str, str | None]],
+        since: datetime | None, attempt_started_at: datetime | None,
+        active: Sequence[str], final: Sequence[str],
+    ): ...
+    def ordered(
+        self,
+        statuses: Sequence[str] = ('started', 'queued', 'succeeded', 'failed'),
+    ) -> Iterable[T]: ...
+```
+
 Select the latest result per step from rows ordered oldest first.
 
 Successful outputs from this run remain available across retries. Only the latest result counts towards progress.
-
-`StepResults(rows, *, key, since, attempt_started_at, active, final)`
 
 #### `StepResults.ordered`
 
 Yield the latest result for each key in status priority order, then by key.
 
-`ordered(statuses=('started', 'queued', 'succeeded', 'failed'))`
-
 ### `cached_counts`
 
 [`from django_live_progress.views import cached_counts`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/views.py#L19)
+
+```text
+def cached_counts(key, compute, *, background=False, timeout=15): ...
+```
 
 Read progress counts from Django’s cache. On a miss, call `compute()` and store its result for `timeout` seconds.
 
 With `background=True`, return `None` on a miss so a hidden browser tab can avoid starting a database count.
 
-`cached_counts(key, compute, *, background=False, timeout=15)`
-
 ### `progress_response`
 
 [`from django_live_progress.views import progress_response`](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/views.py#L31)
+
+```text
+def progress_response(
+    request, detail, *, summary=None, audience=None, scope=(),
+    cache_detail=True, started=None,
+): ...
+```
 
 Return this response from the view the progress panel polls. Check access before reading any job data.
 
@@ -238,10 +287,3 @@ The worker updates the database or cache as tasks finish. Supply `detail()` to r
 and optionally `summary(background=...)` for counts when the panel is collapsed or hidden. Both can return
 dictionaries.
 Set `audience` to share detailed replies for two seconds only among users with identical access.
-
-```text
-progress_response(
-    request, detail, *, summary=None, audience=None, scope=(),
-    cache_detail=True, started=None,
-)
-```
