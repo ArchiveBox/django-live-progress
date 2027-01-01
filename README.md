@@ -4,21 +4,20 @@
 ![Django 6.0+](https://img.shields.io/badge/Django-6.0%2B-0C4B33?logo=django&logoColor=white)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-306998?logo=python&logoColor=white)
 
-📊 **Show people what their background jobs are doing on a Django page.** They can see how much work remains, expand individual tasks, and open the files a job produces. The panel refreshes in place, so people keep their selection while the queue changes.
+📊 **Track background jobs and open their results from a live dashboard in Django.**
 
 ![Language pack export with one completed task, a ZIP download and two queued tasks](https://raw.githubusercontent.com/ArchiveBox/django-live-progress/main/docs/images/details.png)
 
-- **Follow a queue.** Show active and waiting tasks. Supply recent throughput to estimate how long the queue will take to clear.
-- **Find a slow step.** Expand a task to see elapsed times, failures, retries and skipped steps. A completed step can link straight to a report or ZIP file.
-- **Monitor worker health.** Administrators can see CPU, memory and disk usage and find machines reporting high load, low disk space or stale statistics.
-- **Keep your existing queue.** A Django view returns JSON. A separate summary lets collapsed panels request counts alone, and hidden tabs poll less often.
+- See queue counts and estimated time remaining.
+- Expand a task to check elapsed time, failures, retries and skipped steps.
+- Download completed files as they become available.
+- Monitor CPU, memory and disk usage across machines.
 
 ```mermaid
 flowchart LR
-    Worker -->|Records completed work| Store[(Database or cache)]
-    View[Django view] -->|Reads visible jobs| Store
-    Panel[Progress panel] -->|Requests updates| View
-    View -->|Counts or task details| Panel
+    A[Queued jobs] --> B[Running tasks]
+    B --> C[Completed steps and downloads]
+    B --> D[Failures and retries]
 ```
 
 1. **Install**
@@ -84,8 +83,6 @@ flowchart LR
 
 ![Collapsed export with queue counts and a progress bar](https://raw.githubusercontent.com/ArchiveBox/django-live-progress/main/docs/images/summary.png)
 
-📱 **On small screens** the same controls work with stacked task rows.
-
 ![Mobile progress panel with the Spanish translation pack expanded](https://raw.githubusercontent.com/ArchiveBox/django-live-progress/main/docs/images/mobile.png)
 
 - [Working Django views](https://github.com/ArchiveBox/django-live-progress/blob/main/tests/urls.py) · [Template](https://github.com/ArchiveBox/django-live-progress/blob/main/tests/templates/exports.html) · [Browser tests](https://github.com/ArchiveBox/django-live-progress/blob/main/tests/test_monitor.py)
@@ -100,26 +97,25 @@ flowchart LR
 ### `progress_monitor.html`
 
 Include [the panel](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/templates/django_live_progress/progress_monitor.html) once on a page.
-Set `progress_endpoint` to the URL of your Django view. The default is `/progress.json`.
+Set `progress_endpoint` to the URL of the Django view. The default is `/progress.json`.
 
-Your worker writes job and task totals. The browser polls the view, redraws changed jobs and remembers
+The worker writes job and task totals. The browser polls the view, redraws changed jobs and remembers
 whether the user collapsed the panel.
 
 - `progress_auto_expand=True` starts with details visible. `progress_hide_when_idle=True` hides the panel between jobs.
 - `started_at` on a running step starts a timer. Send `elapsed` in seconds when it finishes and `output_url` for its download.
-- For an administrator’s view, return `is_admin=True` and `metrics` with the measurements you want to display. [Process and machine metrics](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/metrics.py) include CPU and memory samples and per-machine health warnings.
+- For an administrator’s view, return `is_admin=True` and `metrics` with the selected measurements. [Process and machine metrics](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/metrics.py) include CPU and memory samples and per-machine health warnings.
 
 ### `LiveProgress(configure)`
 
 The [browser script](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/static/django_live_progress/live.js) starts automatically.
-To customize the cards, extend the panel, clear the `start` block and load your own deferred script
-in `scripts`. Call `LiveProgress` once in that script. Your callback receives the panel controls
+To customize the cards, extend the panel, clear the `start` block and load a custom deferred script
+in `scripts`. Call `LiveProgress` once in that script. The callback receives the panel controls
 and formatting functions. Return an object with a `renderJob(job)` method to supply each card’s HTML.
 
 ### `GET /progress.json`
 
-The panel polls this URL by default. Point `progress_endpoint` at the route you register for
-your [Django view](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/views.py). Check permissions before returning job details.
+Use `progress_endpoint` to change the default [Django view](https://github.com/ArchiveBox/django-live-progress/blob/main/django_live_progress/views.py) URL. Check permissions before returning job details.
 
 - `poll=1` requests the current job tree.
 - `tree=0` asks for counts when the panel is collapsed.
@@ -133,6 +129,6 @@ your [Django view](https://github.com/ArchiveBox/django-live-progress/blob/main/
 
 Return this response from the view the progress panel polls. Check access before reading any job data.
 
-Your worker updates the database or cache as tasks finish. Supply `detail()` to read the latest job and task data,
+The worker updates the database or cache as tasks finish. Supply `detail()` to read the latest job and task data,
 and optionally `summary(background=...)` for counts when the panel is collapsed or hidden. Both can return dictionaries.
 Set `audience` to share detailed replies for two seconds only among users with identical access.
