@@ -1,0 +1,36 @@
+.github/workflows/tests.yml
+  s_36eb0738ffa2cf::t_408a2d87c4d2a8 18
+django_live_progress/tree.py
+  s_f7f091a1158b0b::t_307ac4ab96f1f1 16-17,24-25,100-101,303
+  s_f7f091a1158b0b::t_daec1dbed31154 304
+django_live_progress/metrics.py
+  s_f7f091a1158b0b::t_2726bcd2b403ee 42,44-46,69,71-73
+  s_f7f091a1158b0b::t_bea5a7464e625d 43,70
+README.md
+  s_f7f091a1158b0b::t_30740e80571e01 95-100,133-165,168-199,201-210,213,215,217-225,227-228,237-238,241-250,253,255,258-268,270-271,281-284,289,291,293-294,296-301,304,307,310,313,316,327-338,344,346,349-351,359-362,368-371,374-375,377-389,392,394,398-407,416-419,426,438-439
+  s_f7f091a1158b0b::t_2e79f6f65e7020 166-167,200,239-240,376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1854dc81ff2a48e00f928a925d06a17a79002fc4",
+  "prompts": {},
+  "sessions": {
+    "s_36eb0738ffa2cf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d365-7602-7a30-b31c-eb0db888451a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    },
+    "s_f7f091a1158b0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfe8-e04a-7a70-9c00-d88fe4c07914",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
