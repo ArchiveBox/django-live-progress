@@ -13,12 +13,16 @@ type Row = dict[str, Any]
 
 
 class Hidden(TypedDict):
+    """Describe a collapsed group of jobs by status, count and a URL to show the group."""
+
     status: str
     count: int
     url: str
 
 
 class JobWindow(NamedTuple):
+    """The rows, queued jobs and links to hidden groups selected by `job_window()`."""
+
     rows: list[Row]
     queued: list[Row]
     hidden: list[Hidden]
@@ -93,6 +97,8 @@ def job_window(
 
 
 class DisplayedTasks(NamedTuple):
+    """Look up the visible tasks by ID or job and use `detail_ids` to fetch details for tasks that have left the queue."""
+
     by_id: dict[str, Row]
     by_job: dict[str, list[Row]]
     ids: list[str]
@@ -294,6 +300,8 @@ def _timing(item: Row, started: datetime | None, ended: datetime | None) -> None
 
 
 class StepResult(Protocol):
+    """Provide status and timestamps for `StepResults` to distinguish attempts and identify completed steps."""
+
     status: str
     process_id: object
     start_ts: datetime | None
