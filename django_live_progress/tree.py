@@ -186,7 +186,10 @@ class TaskWindow:
 
 
 class StepProgress:
-    """Track step timing and totals for a job or task, including steps yet to report."""
+    """Track timing and completion across the steps in one job or task. Supply `expected` to include
+    steps that have yet to report. `pending` counts those steps and queued items. `completed` counts successes,
+    while `failed` counts failures. Each final status contributes 100 percent to the overall `progress`.
+    """
 
     def __init__(self, items: Iterable[Row] = (), *, expected: int = 0, final: Sequence[str] = ("succeeded", "failed", "skipped")):
         self.items: list[Row] = []
@@ -206,6 +209,9 @@ class StepProgress:
         timeout: float | None = None,
         now: datetime | None = None,
     ) -> None:
+        """Add a row with a `status` key. For a running step pass `now`, `started_at` and a `timeout` in
+        seconds to estimate progress. A running step stays below 100 percent until a final status arrives.
+        """
         status = item["status"]
         if status == "started":
             value = 1
@@ -252,6 +258,9 @@ class ProcessSteps:
         self._records: dict[str, list[tuple[Row, datetime | None]]] = {}
 
     def add(self, key: str, process: Row, *, running: bool, status: str, ended_at: datetime | None, **details: object) -> None:
+        """Record the process under a job or task key. The display includes a PID only for a started
+        process on the local machine.
+        """
         item: Row = {
             "id": str(process["id"]),
             **details,
@@ -270,6 +279,7 @@ class ProcessSteps:
         self._records.setdefault(key, []).append((item, timestamp))
 
     def for_run(self, key: str, since: datetime | None) -> Iterable[Row]:
+        """Yield rows for `key` active since the supplied timestamp. Pass `None` to include all attempts."""
         for item, timestamp in self._records.get(key, ()):
             if since is None or (timestamp is not None and timestamp >= since):
                 yield item
@@ -337,6 +347,7 @@ class StepResults[T: Model]:
                 self.process_ids.add(str(row.process_id))
 
     def ordered(self, statuses: Sequence[str] = ("started", "queued", "succeeded", "failed")) -> Iterable[T]:
+        """Yield the latest result for each key in status priority order, then by key."""
         positions = {status: i for i, status in enumerate(statuses)}
 
         def order(key: tuple[str, str | None]) -> tuple[int, str, str]:
