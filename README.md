@@ -134,7 +134,7 @@ Pass authorized querysets in display order. Include id and status in both field 
 Omit expanded for full rows, pass an empty string for headers or a job ID to load its details.
 Supply queue_fields to show both ends of the queue. Scope count_key to the viewer.
 
-```python
+```text
 job_window(
     jobs, sections, *, fields, header_fields, expanded=None, limit=3,
     queue_fields=(), queue_limit=10, hidden_url=None, count_key=None,
@@ -151,7 +151,7 @@ Reserve one shared task budget across jobs, starting with running tasks.
 Read queued rows before looking up workers. Pass their active task IDs to
 display() so live work takes priority when only some tasks fit.
 
-```python
+```text
 TaskWindow(
     tasks, *, job_ids, detailed_ids, queued_fields, hidden_url,
     job_field='job_id', limit=20, expanded='', format_id=str,
@@ -239,7 +239,7 @@ and optionally `summary(background=...)` for counts when the panel is collapsed 
 dictionaries.
 Set `audience` to share detailed replies for two seconds only among users with identical access.
 
-```python
+```text
 progress_response(
     request, detail, *, summary=None, audience=None, scope=(),
     cache_detail=True, started=None,
