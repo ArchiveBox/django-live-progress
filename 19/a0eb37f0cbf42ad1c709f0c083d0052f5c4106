@@ -1,0 +1,19 @@
+django_live_progress/templates/django_live_progress/progress_monitor.html
+  s_36eb0738ffa2cf::t_6cf1cf3869d1b6 3,19,32,38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "19a0eb37f0cbf42ad1c709f0c083d0052f5c4106",
+  "prompts": {},
+  "sessions": {
+    "s_36eb0738ffa2cf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d365-7602-7a30-b31c-eb0db888451a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
