@@ -1,6 +1,6 @@
 {% load static %}
 {% block styles %}<link rel="stylesheet" href="{% static 'django_live_progress/progress-monitor.css' %}">{% endblock %}
-<div id="progress-monitor" class="{% if not progress_auto_expand %}collapsed{% endif %}{% block visibility %}{% endblock %}"
+<div id="progress-monitor" role="region" aria-label="Live progress" class="{% if not progress_auto_expand %}collapsed{% endif %}{% block visibility %}{% endblock %}"
      data-progress-endpoint="{{ progress_endpoint|default:'/progress.json' }}"
      data-progress-scope="{{ progress_scope|default:'global' }}"
      {% if progress_hide_when_idle %}data-hide-when-idle {% endif %}{% block attributes %}{% endblock %}data-auto-expand="{% if progress_auto_expand %}1{% else %}0{% endif %}">
@@ -16,7 +16,7 @@
                     <span id="metric-size" tabindex="0" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg><span class="metric-text"></span></span>
                 </span>
             </div>
-            <div class="telemetry" id="progress-telemetry" aria-label="{% block metrics_label %}Task and server metrics{% endblock %}" hidden>
+            <div class="telemetry" id="progress-telemetry" role="group" aria-label="{% block metrics_label %}Task and server metrics{% endblock %}" hidden>
                 <span class="metric-badge" id="metric-throughput" tabindex="0" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-10M15 5h6v6"/></svg><span class="metric-text">{% block rate_label %}Tasks/hr{% endblock %} —</span></span>
                 <span class="metric-badge" id="metric-cpu" tabindex="0" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/><path d="M8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3"/></svg><span class="metric-text"></span></span>
                 <span class="metric-badge" id="metric-ram" tabindex="0" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="11" rx="2"/><path d="M6 10v3m4-3v3m4-3v3m4-3v3M6 17v2m4-2v2m4-2v2m4-2v2"/></svg><span class="metric-text"></span></span>
@@ -29,13 +29,13 @@
             {% block metrics %}{% endblock %}
         </div>
         <div class="header-right">
-            <button class="toggle-btn" id="progress-collapse" title="Toggle details" disabled aria-expanded="{% if progress_auto_expand %}true{% else %}false{% endif %}">
+            <button class="toggle-btn" id="progress-collapse" aria-controls="progress-content" title="Toggle details" disabled aria-expanded="{% if progress_auto_expand %}true{% else %}false{% endif %}">
                 {% if progress_auto_expand %}Hide{% else %}Details{% endif %}
             </button>
         </div>
     </div>
 
-    <div class="progress-content">
+    <div class="progress-content" id="progress-content">
         <div class="tree-container" id="tree-container">
             <div class="idle-message" id="idle-message">{% block loading %}Loading progress…{% endblock %}</div>
             <div id="{% block tree_id %}job-tree{% endblock %}" class="job-tree"></div>
